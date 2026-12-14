@@ -1,8 +1,6 @@
 # These tests actually run ledger for a bit of integration testing.
 # We'll try to have test_grid.py continue to test 100% of grid.py.
-import subprocess
 from textwrap import dedent
-from unittest import mock
 
 import pytest
 
@@ -12,18 +10,9 @@ from ...tests import filetester as FT
 from ...tests.helpers import OutputFileTester
 from .. import grid
 
+pytestmark = pytest.mark.ledger
+
 LEDGER = "ledger"
-
-
-def ledger_not_found():
-    try:
-        subprocess.Popen([LEDGER, "--version"], stdout=subprocess.PIPE)
-        return False
-    except FileNotFoundError:
-        return True
-
-
-pytestmark = pytest.mark.skipif(ledger_not_found(), reason="ledger command not found")
 
 
 class MockSettings:
@@ -40,11 +29,6 @@ class MockSettingsAltDateFormat(MockSettings):
 
 def setup_function():
     settings_getter.settings = MockSettings()
-
-
-@mock.patch(__name__ + ".LEDGER", "fubar")
-def test_ledger_not_found():
-    assert ledger_not_found()
 
 
 def test_get_grid_report_flat_report_expenses():

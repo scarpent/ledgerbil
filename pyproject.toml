@@ -29,6 +29,10 @@ dev = [
 testpaths = ["src", "syntax", "scripts"]
 norecursedirs = [".*", "__pycache__", "ve"]
 addopts = "--cov ledgerbil --cov scripts --cov-report term-missing -q --color=yes --no-cov-on-fail --cov-branch --verbose"
+markers = [
+    "ledger: runs the ledger command; skipped if ledger isn't installed",
+    "git: runs git; skipped if git isn't installed",
+]
 
 [tool.ruff]
 line-length = 88

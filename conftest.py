@@ -1,4 +1,5 @@
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -24,3 +25,13 @@ def sample_settings(monkeypatch, tmp_path):
     test_settings.RECONCILER_CACHE_FILE = str(tmp_path / "reconciler_cache")
     monkeypatch.setattr(settings_getter, "settings", test_settings)
     return test_settings
+
+
+# Marker name -> the command its tests run.
+REQUIRED_COMMANDS = {"ledger": "ledger", "git": "git"}
+
+
+def pytest_runtest_setup(item):
+    for marker, command in REQUIRED_COMMANDS.items():
+        if item.get_closest_marker(marker) and not shutil.which(command):
+            pytest.skip(f"{command} not found")
