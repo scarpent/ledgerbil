@@ -2,7 +2,7 @@ import os
 import sys
 from datetime import date
 from textwrap import dedent
-from unittest import TestCase, mock
+from unittest import mock
 
 import pytest
 
@@ -10,8 +10,6 @@ from .. import reconciler, settings_getter, util
 from ..ledgerbilexceptions import LdgReconcilerError
 from ..ledgerfile import LedgerFile
 from ..reconciler import Reconciler, run_reconciler
-from . import filetester as FT
-from .helpers import Redirector
 
 
 @pytest.fixture(autouse=True)
@@ -56,214 +54,184 @@ testdata = dedent(f"""\
     """)
 
 
-class MockSettings:
-    RECONCILER_CACHE_FILE = FT.CACHE_FILE_TEST
-    ACCOUNT_ALIASES = {r"^sna:": "snafu:", r"^fu:": "fubar:"}
-
-    def __init__(self):
-        FT.delete_test_cache_file()
-
-
-def setup_function():
-    # Notice that this is used in class set ups as well...
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def aliases(sample_settings):
+    sample_settings.ACCOUNT_ALIASES = {r"^sna:": "snafu:", r"^fu:": "fubar:"}
 
 
 def assert_equal_floats(float1, float2, decimals=2):
     assert f"{float1:.{decimals}f}" == f"{float2:.{decimals}f}"
 
 
-class SimpleOutputTests(Redirector):
-    def test_syntax_error(self):
-        with FT.temp_file(testdata) as tempfilename:
-            interpreter = Reconciler([LedgerFile(tempfilename, "cash")])
+def test_syntax_error(capsys, ledger_file):
+    tempfilename = ledger_file(testdata)
+    interpreter = Reconciler([LedgerFile(tempfilename, "cash")])
 
-        self.reset_redirect()
-        bad_command = "cthulu"
-        interpreter.onecmd(bad_command)
-        expected = f"{Reconciler.UNKNOWN_SYNTAX}{bad_command}\n"
-        assert self.redirect.getvalue() == expected
-
-    def test_not_syntax_error(self):
-        """crudely verify basic commands"""
-        commands = [
-            # 'statement', 's', # do not test here (need input)
-            "account",
-            "aliases",
-            "finish",
-            "end",
-            "help",
-            "list",
-            "l",
-            "ll",
-            "mark",
-            "m",
-            "quit",
-            "q",
-            "EOF",
-            "exit",
-            "reload",
-            "r",
-            "show",
-            "unmark",
-            "u",
-            "un",
-        ]
-        with FT.temp_file(testdata) as tempfilename:
-            interpreter = Reconciler([LedgerFile(tempfilename, "cash")])
-
-            for c in commands:
-                self.reset_redirect()
-                interpreter.onecmd(c)
-                actual = self.redirect.getvalue().startswith(Reconciler.UNKNOWN_SYNTAX)
-                assert actual is False
-
-    def test_simple_help_check(self):
-        commands = [
-            "help account",
-            "help aliases",
-            "help help",
-            "help list",
-            "help l",
-            "help ll",
-            "help mark",
-            "help m",
-            "help quit",
-            "help q",
-            "help EOF",
-            "help exit",
-            "help reload",
-            "help r",
-            "help show",
-            "help s",
-            "help start",
-            "help finish",
-            "help unmark",
-            "help u",
-        ]
-        with FT.temp_file(testdata) as tempfilename:
-            interpreter = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        for c in commands:
-            self.reset_redirect()
-            interpreter.onecmd(c)
-            actual = self.redirect.getvalue().startswith(Reconciler.NO_HELP)
-            assert actual is False
+    capsys.readouterr()
+    bad_command = "cthulu"
+    interpreter.onecmd(bad_command)
+    expected = f"{Reconciler.UNKNOWN_SYNTAX}{bad_command}\n"
+    assert capsys.readouterr().out == expected
 
 
-class OutputTests(Redirector):
-    def setUp(self):
-        super().setUp()
-        settings_getter.settings = MockSettings()
+def test_not_syntax_error(capsys, ledger_file):
+    """crudely verify basic commands"""
+    commands = [
+        # 'statement', 's', # do not test here (need input)
+        "account",
+        "aliases",
+        "finish",
+        "end",
+        "help",
+        "list",
+        "l",
+        "ll",
+        "mark",
+        "m",
+        "quit",
+        "q",
+        "EOF",
+        "exit",
+        "reload",
+        "r",
+        "show",
+        "unmark",
+        "u",
+        "un",
+    ]
+    tempfilename = ledger_file(testdata)
+    interpreter = Reconciler([LedgerFile(tempfilename, "cash")])
 
-    def test_mark_and_unmark_errors(self):
-
-        multiple_matches = dedent("""
-
-            2019/10/23 two again
-                e: beep
-                a: cash         $-20
-            """)
-
-        with FT.temp_file(testdata + multiple_matches) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        # none of these should result in a file write; we'll get out of
-        # the context manager as an additional confirmation of this
-
-        for command in [recon.do_mark, recon.do_unmark]:
-            self.reset_redirect()
-            command("")
-            expected = "*** Transaction numbers or amounts required\n"
-            assert self.redirect.getvalue() == expected
-            self.reset_redirect()
-            command("ahchew")
-            assert self.redirect.getvalue() == "Transaction not found: ahchew\n"
-            self.reset_redirect()
-            command("1234.")
-            assert self.redirect.getvalue() == "Amount not found: 1234.\n"
-            self.reset_redirect()
-            command("twillig.")
-            assert self.redirect.getvalue() == "Amount not found: twillig.\n"
-
-        recon.do_list("")
-        self.reset_redirect()
-
-        recon.do_mark("2")
-        assert self.redirect.getvalue() == "Already marked pending: 2\n"
-        self.reset_redirect()
-        recon.do_unmark("1")
-        assert self.redirect.getvalue() == "Not marked; can't unmark: 1\n"
-        self.reset_redirect()
-        recon.do_unmark("-20.")
-        assert self.redirect.getvalue() == "Not marked; can't unmark: 1\n"
-
-    def test_finish_balancing_errors(self):
-
-        with FT.temp_file(testdata) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-            self.reset_redirect()
-            recon.finish_balancing()
-            expected = "*** Ending balance must be set in order to finish\n"
-            assert self.redirect.getvalue() == expected
-
-            self.reset_redirect()
-            recon.ending_balance = -1234.56
-            recon.finish_balancing()
-            expected = '"To zero" must be zero in order to finish\n'
-            assert self.redirect.getvalue() == expected
-            # confirms it didn't revert to None as on success
-            assert recon.ending_balance == -1234.56, recon.ending_balance
-
-    def test_show_transaction_errors(self):
-
-        with FT.temp_file(testdata) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "checking")])
-
-        self.reset_redirect()
-        recon.show_transaction("")
-        expected = "*** Transaction number(s) required\n"
-        assert self.redirect.getvalue() == expected
-        self.reset_redirect()
-        recon.show_transaction("blah")
-        expected = "Transaction not found: blah\n"
-        assert self.redirect.getvalue() == expected
-
-    def test_show_one_transaction(self):
-        expected = dedent("""\
-
-            2016/10/27 two
-                e: meep
-                a: cash         $-20""")
-
-        with FT.temp_file(testdata) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.reset_redirect()
-        recon.show_transaction("1")
-        assert self.redirect.getvalue().rstrip() == expected
-
-    def test_show_two_transactions(self):
-        expected = dedent("""\
-
-            2016/10/27 two
-                e: meep
-                a: cash         $-20
-
-            2016/10/27 two pt five
-                e: meep 2
-              ! a: cash         $-2.12""")
-
-        with FT.temp_file(testdata) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.reset_redirect()
-        recon.show_transaction("1 2")
-        assert self.redirect.getvalue().rstrip() == expected
+    for c in commands:
+        capsys.readouterr()
+        interpreter.onecmd(c)
+        actual = capsys.readouterr().out.startswith(Reconciler.UNKNOWN_SYNTAX)
+        assert actual is False
 
 
-def test_mixed_shares_and_non_shares_raises_exception():
+def test_every_command_and_alias_has_help(ledger_file, capsys):
+    interpreter = Reconciler([LedgerFile(ledger_file(testdata), "cash")])
+    commands = [name[3:] for name in dir(interpreter) if name.startswith("do_")]
+    for command in commands + list(interpreter.aliases):
+        capsys.readouterr()
+        interpreter.onecmd(f"help {command}")
+        out = capsys.readouterr().out
+        assert out, command
+        assert not out.startswith(Reconciler.NO_HELP), command
+
+
+def test_mark_and_unmark_errors(capsys, ledger_file):
+
+    multiple_matches = dedent("""
+
+        2019/10/23 two again
+            e: beep
+            a: cash         $-20
+        """)
+
+    tempfilename = ledger_file(testdata + multiple_matches)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
+
+    # none of these should result in a file write; we'll get out of
+    # the context manager as an additional confirmation of this
+
+    for command in [recon.do_mark, recon.do_unmark]:
+        capsys.readouterr()
+        command("")
+        expected = "*** Transaction numbers or amounts required\n"
+        assert capsys.readouterr().out == expected
+        capsys.readouterr()
+        command("ahchew")
+        assert capsys.readouterr().out == "Transaction not found: ahchew\n"
+        capsys.readouterr()
+        command("1234.")
+        assert capsys.readouterr().out == "Amount not found: 1234.\n"
+        capsys.readouterr()
+        command("twillig.")
+        assert capsys.readouterr().out == "Amount not found: twillig.\n"
+
+    recon.do_list("")
+    capsys.readouterr()
+
+    recon.do_mark("2")
+    assert capsys.readouterr().out == "Already marked pending: 2\n"
+    capsys.readouterr()
+    recon.do_unmark("1")
+    assert capsys.readouterr().out == "Not marked; can't unmark: 1\n"
+    capsys.readouterr()
+    recon.do_unmark("-20.")
+    assert capsys.readouterr().out == "Not marked; can't unmark: 1\n"
+
+
+def test_finish_balancing_errors(capsys, ledger_file):
+
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
+
+    capsys.readouterr()
+    recon.finish_balancing()
+    expected = "*** Ending balance must be set in order to finish\n"
+    assert capsys.readouterr().out == expected
+
+    capsys.readouterr()
+    recon.ending_balance = -1234.56
+    recon.finish_balancing()
+    expected = '"To zero" must be zero in order to finish\n'
+    assert capsys.readouterr().out == expected
+    # confirms it didn't revert to None as on success
+    assert recon.ending_balance == -1234.56, recon.ending_balance
+
+
+def test_show_transaction_errors(capsys, ledger_file):
+
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "checking")])
+
+    capsys.readouterr()
+    recon.show_transaction("")
+    expected = "*** Transaction number(s) required\n"
+    assert capsys.readouterr().out == expected
+    capsys.readouterr()
+    recon.show_transaction("blah")
+    expected = "Transaction not found: blah\n"
+    assert capsys.readouterr().out == expected
+
+
+def test_show_one_transaction(capsys, ledger_file):
+    expected = dedent("""\
+
+        2016/10/27 two
+            e: meep
+            a: cash         $-20""")
+
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
+
+    capsys.readouterr()
+    recon.show_transaction("1")
+    assert capsys.readouterr().out.rstrip() == expected
+
+
+def test_show_two_transactions(capsys, ledger_file):
+    expected = dedent("""\
+
+        2016/10/27 two
+            e: meep
+            a: cash         $-20
+
+        2016/10/27 two pt five
+            e: meep 2
+          ! a: cash         $-2.12""")
+
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
+
+    capsys.readouterr()
+    recon.show_transaction("1 2")
+    assert capsys.readouterr().out.rstrip() == expected
+
+
+def test_mixed_shares_and_non_shares_raises_exception(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: bonds idx            12.357 qwrty @   $20.05
@@ -274,15 +242,15 @@ def test_mixed_shares_and_non_shares_raises_exception():
             i: investment: adjustment     $100,000
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            Reconciler([LedgerFile(tempfilename, "401k: bonds")])
+    tempfilename = ledger_file(ledgerfile_data)
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        Reconciler([LedgerFile(tempfilename, "401k: bonds")])
 
     expected = 'Unhandled shares with non-shares: "a: 401k: bonds idx"'
     assert str(excinfo.value) == expected
 
 
-def test_mixed_symbols_raises_exception():
+def test_mixed_symbols_raises_exception(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: bonds idx            12.357 qwrty @   $20.05
@@ -293,15 +261,15 @@ def test_mixed_symbols_raises_exception():
             i: investment: adjustment
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            Reconciler([LedgerFile(tempfilename, "401k: bonds")])
+    tempfilename = ledger_file(ledgerfile_data)
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        Reconciler([LedgerFile(tempfilename, "401k: bonds")])
 
     expected = "Unhandled multiple symbols: \"a: 401k: bonds idx\": ['abcde', 'qwrty']"
     assert str(excinfo.value) == expected
 
 
-def test_top_line_cleared_status_raises_exception_when_account_matched():
+def test_top_line_cleared_status_raises_exception_when_account_matched(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 so
             fu: bar     $20
@@ -312,15 +280,15 @@ def test_top_line_cleared_status_raises_exception_when_account_matched():
             checking
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            Reconciler([LedgerFile(tempfilename, "checking")])
+    tempfilename = ledger_file(ledgerfile_data)
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        Reconciler([LedgerFile(tempfilename, "checking")])
 
     expected = "Unhandled top line transaction status:\n2017/11/28 * nar"
     assert str(excinfo.value) == expected
 
 
-def test_top_line_pending_status_raises_exception_when_account_matched():
+def test_top_line_pending_status_raises_exception_when_account_matched(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 so
             fu: bar     $20
@@ -331,15 +299,15 @@ def test_top_line_pending_status_raises_exception_when_account_matched():
             checking
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            Reconciler([LedgerFile(tempfilename, "checking")])
+    tempfilename = ledger_file(ledgerfile_data)
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        Reconciler([LedgerFile(tempfilename, "checking")])
 
     expected = "Unhandled top line transaction status:\n2017/11/28 ! nar"
     assert str(excinfo.value) == expected
 
 
-def test_top_line_status_does_not_raise_exception_when_account_not_matched():
+def test_top_line_status_does_not_raise_exception_when_account_not_matched(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 so
             fu: bar     $20
@@ -350,12 +318,12 @@ def test_top_line_status_does_not_raise_exception_when_account_not_matched():
             checking
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        # should not raise LdgReconcilerError
-        Reconciler([LedgerFile(tempfilename, "credit")])
+    tempfilename = ledger_file(ledgerfile_data)
+    # should not raise LdgReconcilerError
+    Reconciler([LedgerFile(tempfilename, "credit")])
 
 
-def test_non_matching_accounts_in_different_files():
+def test_non_matching_accounts_in_different_files(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: bonds idx            12.357 qwrty @   $20.05
@@ -367,15 +335,15 @@ def test_non_matching_accounts_in_different_files():
             i: investment: adjustment
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with FT.temp_file(ledgerfile2_data) as tempfilename2:
-            with pytest.raises(LdgReconcilerError) as excinfo:
-                Reconciler(
-                    [
-                        LedgerFile(tempfilename, "bonds"),
-                        LedgerFile(tempfilename2, "bonds"),
-                    ]
-                )
+    tempfilename = ledger_file(ledgerfile_data)
+    tempfilename2 = ledger_file(ledgerfile2_data, "journal2.ledger")
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        Reconciler(
+            [
+                LedgerFile(tempfilename, "bonds"),
+                LedgerFile(tempfilename2, "bonds"),
+            ]
+        )
     expected = dedent("""\
         More than one matching account:
             a: 401k: bonds idx
@@ -383,7 +351,7 @@ def test_non_matching_accounts_in_different_files():
     assert str(excinfo.value) == expected
 
 
-def test_get_rec_account_matched_when_match_in_either_file():
+def test_get_rec_account_matched_when_match_in_either_file(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: stock idx            12.357 qwrty @   $20.05
@@ -395,31 +363,31 @@ def test_get_rec_account_matched_when_match_in_either_file():
             i: investment: adjustment
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with FT.temp_file(ledgerfile2_data) as tempfilename2:
-            reconciler = Reconciler(
-                [
-                    LedgerFile(tempfilename, "james bonds"),
-                    LedgerFile(tempfilename2, "james bonds"),
-                ]
-            )
+    tempfilename = ledger_file(ledgerfile_data)
+    tempfilename2 = ledger_file(ledgerfile2_data, "journal2.ledger")
+    reconciler = Reconciler(
+        [
+            LedgerFile(tempfilename, "james bonds"),
+            LedgerFile(tempfilename2, "james bonds"),
+        ]
+    )
 
     assert reconciler.get_rec_account_matched() == "a: 401k: james bonds idx"
 
     # reverse order of reconciler files
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with FT.temp_file(ledgerfile2_data) as tempfilename2:
-            reconciler = Reconciler(
-                [
-                    LedgerFile(tempfilename2, "james bonds"),
-                    LedgerFile(tempfilename, "james bonds"),
-                ]
-            )
+    tempfilename = ledger_file(ledgerfile_data, "journal3.ledger")
+    tempfilename2 = ledger_file(ledgerfile2_data, "journal4.ledger")
+    reconciler = Reconciler(
+        [
+            LedgerFile(tempfilename2, "james bonds"),
+            LedgerFile(tempfilename, "james bonds"),
+        ]
+    )
 
     assert reconciler.get_rec_account_matched() == "a: 401k: james bonds idx"
 
 
-def test_get_rec_account_matched_when_match_in_neither_file():
+def test_get_rec_account_matched_when_match_in_neither_file(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: stock idx            12.357 qwrty @   $20.05
@@ -431,21 +399,21 @@ def test_get_rec_account_matched_when_match_in_neither_file():
             i: investment: adjustment
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        with FT.temp_file(ledgerfile2_data) as tempfilename2:
-            with pytest.raises(StopIteration):
-                Reconciler(
-                    [
-                        LedgerFile(tempfilename, "goldfinger"),
-                        LedgerFile(tempfilename2, "goldfinger"),
-                    ]
-                )
+    tempfilename = ledger_file(ledgerfile_data)
+    tempfilename2 = ledger_file(ledgerfile2_data, "journal2.ledger")
+    with pytest.raises(StopIteration):
+        Reconciler(
+            [
+                LedgerFile(tempfilename, "goldfinger"),
+                LedgerFile(tempfilename2, "goldfinger"),
+            ]
+        )
 
 
-def test_init_things():
-    with FT.temp_file(testdata) as tempfilename:
-        ledgerfile = LedgerFile(tempfilename, "cash")
-        recon = Reconciler([ledgerfile])
+def test_init_things(ledger_file):
+    tempfilename = ledger_file(testdata)
+    ledgerfile = LedgerFile(tempfilename, "cash")
+    recon = Reconciler([ledgerfile])
 
     assert_equal_floats(-15, recon.total_cleared)
     assert_equal_floats(-32.12, recon.total_pending)
@@ -461,9 +429,9 @@ def test_init_things():
     assert ledgerfile.rec_account_matched == "a: cash"
 
 
-def test_list_all():
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+def test_list_all(ledger_file):
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     recon.do_list("")
     payees = {thing.payee for k, thing in recon.current_listing.items()}
@@ -474,9 +442,9 @@ def test_list_all():
     assert payees == ({"two", "two pt five", "three", "four"})
 
 
-def test_list():
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+def test_list(ledger_file):
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     recon.do_list("")
     payees = {thing.payee for k, thing in recon.current_listing.items()}
@@ -486,7 +454,7 @@ def test_list():
     assert_equal_floats(-32.12, recon.total_pending)
 
 
-def test_list_shares():
+def test_list_shares(ledger_file):
     ledgerfile_data = dedent("""
         2017/11/05 zombie investments
           ! a: 401k: big co 500 idx       1.555555 abcdx @   $81.02
@@ -513,18 +481,18 @@ def test_list_shares():
             i: investment: adjustment
     """)
 
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "401k: big co")])
+    tempfilename = ledger_file(ledgerfile_data)
+    recon = Reconciler([LedgerFile(tempfilename, "401k: big co")])
 
     recon.do_list("")
     assert_equal_floats(3.901233, recon.total_cleared, decimals=6)
     assert_equal_floats(3.222221, recon.total_pending, decimals=6)
 
 
-def test_list_and_modify():
+def test_list_and_modify(ledger_file):
 
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     assert_equal_floats(-15, recon.total_cleared)
     assert_equal_floats(-32.12, recon.total_pending)
@@ -546,10 +514,10 @@ def test_list_and_modify():
     assert payees == ({"two", "two pt five", "three", "four"})
 
 
-def test_mark_and_unmark():
+def test_mark_and_unmark(ledger_file):
 
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     assert_equal_floats(-15, recon.total_cleared)
     assert_equal_floats(-32.12, recon.total_pending)
@@ -585,8 +553,8 @@ def test_mark_and_unmark():
     assert_equal_floats(-52.12, recon.total_pending)
 
     # entry with account on multiple lines
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "credit")])
+    tempfilename = ledger_file(testdata, "journal2.ledger")
+    recon = Reconciler([LedgerFile(tempfilename, "credit")])
 
     assert_equal_floats(0, recon.total_cleared)
     assert_equal_floats(0, recon.total_pending)
@@ -598,10 +566,10 @@ def test_mark_and_unmark():
     assert_equal_floats(0, recon.total_pending)
 
 
-def test_mark_and_unmark_all():
+def test_mark_and_unmark_all(ledger_file):
 
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     assert_equal_floats(-15, recon.total_cleared)
     assert_equal_floats(-32.12, recon.total_pending)
@@ -613,7 +581,7 @@ def test_mark_and_unmark_all():
     assert_equal_floats(-22.12, recon.total_pending)
 
 
-def test_mark_and_unmark_multiple_amount_matches():
+def test_mark_and_unmark_multiple_amount_matches(ledger_file):
 
     multiple_matches = dedent("""
 
@@ -622,8 +590,8 @@ def test_mark_and_unmark_multiple_amount_matches():
             a: cash         $-20
         """)
 
-    with FT.temp_file(testdata + multiple_matches) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testdata + multiple_matches)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     assert_equal_floats(-32.12, recon.total_pending)
     recon.do_mark("-20.")
@@ -640,10 +608,10 @@ def test_mark_and_unmark_multiple_amount_matches():
     assert_equal_floats(-32.12, recon.total_pending)
 
 
-def test_finish_balancing_with_errors():
+def test_finish_balancing_with_errors(ledger_file):
     """Verify things don't change when there are errors"""
-    with FT.temp_file(testdata) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testdata)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     recon.finish_balancing()
 
@@ -901,11 +869,11 @@ testcache = dedent("""\
     """)
 
 
-def test_get_key_and_cache_no_cache():
+def test_get_key_and_cache_no_cache(ledger_file):
     assert not os.path.exists(settings_getter.get_setting("RECONCILER_CACHE_FILE"))
 
-    with FT.temp_file(testcache) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testcache)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     assert not os.path.exists(settings_getter.get_setting("RECONCILER_CACHE_FILE"))
 
@@ -914,12 +882,12 @@ def test_get_key_and_cache_no_cache():
     assert cache == {}
 
 
-@mock.patch(__name__ + ".reconciler.print")
-def test_get_key_and_cache_error(mock_print):
-    with FT.temp_file(testcache) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+@mock.patch.object(reconciler, "print")
+def test_get_key_and_cache_error(mock_print, ledger_file):
+    tempfilename = ledger_file(testcache)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
-    with mock.patch(__name__ + ".reconciler.os.path.exists") as mock_exists:
+    with mock.patch.object(reconciler.os.path, "exists") as mock_exists:
         mock_exists.return_value = True
         with mock.patch("builtins.open") as mock_open:
             mock_open.side_effect = IOError("BLAH!")
@@ -930,12 +898,12 @@ def test_get_key_and_cache_error(mock_print):
     assert cache == {}
 
 
-@mock.patch(__name__ + ".reconciler.print")
-@mock.patch(__name__ + ".reconciler.Reconciler.get_key_and_cache")
-def test_save_cache_error(mock_get_key_and_cache, mock_print):
+@mock.patch.object(reconciler, "print")
+@mock.patch.object(reconciler.Reconciler, "get_key_and_cache")
+def test_save_cache_error(mock_get_key_and_cache, mock_print, ledger_file):
     mock_get_key_and_cache.return_value = ("cash", {})
-    with FT.temp_file(testcache) as tempfilename:
-        recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(testcache)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     with mock.patch("builtins.open") as mock_open:
         mock_open.side_effect = IOError("BOO!")
@@ -944,10 +912,10 @@ def test_save_cache_error(mock_get_key_and_cache, mock_print):
     mock_print.assert_called_with(expected, file=sys.stderr)
 
 
-@mock.patch(__name__ + ".reconciler.print")
-@mock.patch(__name__ + ".reconciler.Reconciler.get_date_and_balance")
-@mock.patch(__name__ + ".reconciler.Reconciler.get_key_and_cache")
-def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print):
+@mock.patch.object(reconciler, "print")
+@mock.patch.object(reconciler.Reconciler, "get_date_and_balance")
+@mock.patch.object(reconciler.Reconciler, "get_key_and_cache")
+def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print, ledger_file):
     teststmt = dedent("""\
         2016/10/26 one
             e: blurg
@@ -955,146 +923,139 @@ def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print):
         """)
     mock_get_key.return_value = ("a: cash", {"a: cash": {}})
     mock_get_date.return_value = (date(2026, 1, 15), 0)
-    with FT.temp_file(teststmt) as tempfilename:
-        Reconciler([LedgerFile(tempfilename, "cash")])
+    tempfilename = ledger_file(teststmt)
+    Reconciler([LedgerFile(tempfilename, "cash")])
 
     output = reconciler.Colorable.get_plain_string(mock_print.call_args_list[2][0][0])
     assert "previous balance: $ 0.00" in output
 
 
-class CacheTests(Redirector):
-    def setUp(self):
-        super().setUp()
-        settings_getter.settings = MockSettings()
+CACHE_TESTDATA = dedent("""\
+    2016/10/26 one
+        e: blurg
+        a: cash         $-10
 
-    testcache = dedent("""\
-        2016/10/26 one
-            e: blurg
-            a: cash         $-10
-
-        2016/10/26 two
-            e: blurg
-            a: credit       $-10
-        """)
-
-    def test_cache(self):
-        with FT.temp_file(self.testcache) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        # saving cache with ending balance "None" causes cache "ending_"
-        # entries to be removed; first let's make sure it works w/o
-        # existing entry
-        assert not os.path.exists(settings_getter.get_setting("RECONCILER_CACHE_FILE"))
-        assert recon.ending_balance is None
-        recon.save_statement_info_to_cache()
-        _, cache = recon.get_key_and_cache()
-        assert cache == {}
-
-        # add entry
-        recon.ending_balance = 100
-        recon.ending_date = date(2020, 10, 20)
-        recon.save_statement_info_to_cache()
-        _, cache = recon.get_key_and_cache()
-        expected = {"a: cash": {"ending_balance": 100, "ending_date": "2020/10/20"}}
-        assert cache == expected
-
-        # remove entry
-        recon.ending_balance = None
-        recon.save_statement_info_to_cache()
-        _, cache = recon.get_key_and_cache()
-        assert cache == {"a: cash": {}}
-
-        # multiple entries
-        recon.ending_balance = 111
-        recon.ending_date = date(2111, 11, 11)
-        recon.save_statement_info_to_cache()
-
-        with FT.temp_file(self.testcache) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "credit")])
-
-        recon.ending_balance = 222
-        recon.ending_date = date(2222, 2, 22)
-        recon.save_statement_info_to_cache()
-        _, cache = recon.get_key_and_cache()
-        expected = {
-            "a: credit": {"ending_balance": 222, "ending_date": "2222/02/22"},
-            "a: cash": {"ending_balance": 111, "ending_date": "2111/11/11"},
-        }
-        assert cache == expected
-
-        # remove credit
-        recon.ending_balance = None
-        recon.save_statement_info_to_cache()
-        _, cache = recon.get_key_and_cache()
-        expected = {
-            "a: cash": {"ending_balance": 111, "ending_date": "2111/11/11"},
-            "a: credit": {},
-        }
-        assert cache == expected
-
-        # indirectly verify get_statement_info_from_cache
-        with FT.temp_file(self.testcache) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        # get_statement_info_from_cache will have been called in init
-        assert recon.ending_balance == 111
-        assert recon.ending_date == date(2111, 11, 11)
+    2016/10/26 two
+        e: blurg
+        a: credit       $-10
+    """)
 
 
-class ReloadTests(TestCase):
-    def setUp(self):
-        super().setUp()
-        settings_getter.settings = MockSettings()
+def test_cache(ledger_file):
+    tempfilename = ledger_file(CACHE_TESTDATA)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
-    testdata = dedent("""\
-        2016/10/26 one
-            e: blurg
-            a: cash         $-10
+    # saving cache with ending balance "None" causes cache "ending_"
+    # entries to be removed; first let's make sure it works w/o
+    # existing entry
+    assert not os.path.exists(settings_getter.get_setting("RECONCILER_CACHE_FILE"))
+    assert recon.ending_balance is None
+    recon.save_statement_info_to_cache()
+    _, cache = recon.get_key_and_cache()
+    assert cache == {}
 
-        2016/10/29 two
-            e: glarg
-          * a: cash         $-20
-        """)
+    # add entry
+    recon.ending_balance = 100
+    recon.ending_date = date(2020, 10, 20)
+    recon.save_statement_info_to_cache()
+    _, cache = recon.get_key_and_cache()
+    expected = {"a: cash": {"ending_balance": 100, "ending_date": "2020/10/20"}}
+    assert cache == expected
 
-    testdata_modified = dedent("""\
-        2016/10/26 one
-            e: blurg
-            a: cash         $-10
+    # remove entry
+    recon.ending_balance = None
+    recon.save_statement_info_to_cache()
+    _, cache = recon.get_key_and_cache()
+    assert cache == {"a: cash": {}}
 
-        2016/10/29 two
-            e: blarg
-          * a: cash         $-55
-        """)
+    # multiple entries
+    recon.ending_balance = 111
+    recon.ending_date = date(2111, 11, 11)
+    recon.save_statement_info_to_cache()
 
-    def test_reload(self):
-        with FT.temp_file(self.testdata) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-            assert recon.total_cleared == -20
+    tempfilename = ledger_file(CACHE_TESTDATA, "journal2.ledger")
+    recon = Reconciler([LedgerFile(tempfilename, "credit")])
 
-            with open(tempfilename, "w", encoding="utf-8") as the_file:
-                the_file.write(self.testdata_modified)
+    recon.ending_balance = 222
+    recon.ending_date = date(2222, 2, 22)
+    recon.save_statement_info_to_cache()
+    _, cache = recon.get_key_and_cache()
+    expected = {
+        "a: credit": {"ending_balance": 222, "ending_date": "2222/02/22"},
+        "a: cash": {"ending_balance": 111, "ending_date": "2111/11/11"},
+    }
+    assert cache == expected
 
-            assert recon.total_cleared == -20
-            recon.do_reload("")
-            assert recon.total_cleared == -55
+    # remove credit
+    recon.ending_balance = None
+    recon.save_statement_info_to_cache()
+    _, cache = recon.get_key_and_cache()
+    expected = {
+        "a: cash": {"ending_balance": 111, "ending_date": "2111/11/11"},
+        "a: credit": {},
+    }
+    assert cache == expected
+
+    # indirectly verify get_statement_info_from_cache
+    tempfilename = ledger_file(CACHE_TESTDATA, "journal3.ledger")
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
+
+    # get_statement_info_from_cache will have been called in init
+    assert recon.ending_balance == 111
+    assert recon.ending_date == date(2111, 11, 11)
 
 
-@mock.patch(__name__ + ".reconciler.Reconciler.cmdloop")
-def test_reconciler_cmdloop_called(mock_cmdloop):
+RELOAD_TESTDATA = dedent("""\
+    2016/10/26 one
+        e: blurg
+        a: cash         $-10
+
+    2016/10/29 two
+        e: glarg
+      * a: cash         $-20
+    """)
+
+
+RELOAD_TESTDATA_MODIFIED = dedent("""\
+    2016/10/26 one
+        e: blurg
+        a: cash         $-10
+
+    2016/10/29 two
+        e: blarg
+      * a: cash         $-55
+    """)
+
+
+def test_reload(ledger_file):
+    tempfilename = ledger_file(RELOAD_TESTDATA)
+    recon = Reconciler([LedgerFile(tempfilename, "cash")])
+    assert recon.total_cleared == -20
+
+    with open(tempfilename, "w", encoding="utf-8") as the_file:
+        the_file.write(RELOAD_TESTDATA_MODIFIED)
+
+    assert recon.total_cleared == -20
+    recon.do_reload("")
+    assert recon.total_cleared == -55
+
+
+@mock.patch.object(reconciler.Reconciler, "cmdloop")
+def test_reconciler_cmdloop_called(mock_cmdloop, ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: bonds idx            12.357 qwrty @   $20.05
             i: investment: adjustment
     """)
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        ledgerfile = LedgerFile(tempfilename, reconcile_account="bonds")
-        return_value = run_reconciler([ledgerfile])
+    tempfilename = ledger_file(ledgerfile_data)
+    ledgerfile = LedgerFile(tempfilename, reconcile_account="bonds")
+    return_value = run_reconciler([ledgerfile])
     assert return_value is None
     mock_cmdloop.assert_called_once()
 
 
-@mock.patch(__name__ + ".util.handle_error")
-def test_reconciler_exception(mock_print):
+@mock.patch.object(util, "handle_error")
+def test_reconciler_exception(mock_print, ledger_file):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: bonds idx            12.357 qwrty @   $20.05
@@ -1104,9 +1065,9 @@ def test_reconciler_exception(mock_print):
             a: 401k: bonds idx
             i: investment: adjustment     $100,000
     """)
-    with FT.temp_file(ledgerfile_data) as tempfilename:
-        ledgerfile = LedgerFile(tempfilename, reconcile_account="bonds")
-        run_reconciler([ledgerfile])
+    tempfilename = ledger_file(ledgerfile_data)
+    ledgerfile = LedgerFile(tempfilename, reconcile_account="bonds")
+    run_reconciler([ledgerfile])
     expected = 'Unhandled shares with non-shares: "a: 401k: bonds idx"'
     mock_print.assert_called_once_with(expected)
 
@@ -1118,7 +1079,7 @@ def test_reconciler_exception(mock_print):
         (("a", 2.0, 0, "d"), "         a           2.0             0  d"),
     ],
 )
-@mock.patch(__name__ + ".reconciler.print")
+@mock.patch.object(reconciler, "print")
 def test_print_reconciled_status_line(mock_print, test_input, expected):
     reconciler.print_reconciled_status_line(*test_input)
     mock_print.assert_called_once_with(expected)
@@ -1136,15 +1097,12 @@ def test_get_expanded_account_name(test_input, expected):
     assert reconciler.get_expanded_account_name(test_input) == expected
 
 
-def test_get_expanded_account_name_aliases_not_defined():
-    class MockSettingsNoAliases:
-        pass
-
-    settings_getter.settings = MockSettingsNoAliases()
+def test_get_expanded_account_name_aliases_not_defined(sample_settings):
+    del sample_settings.ACCOUNT_ALIASES
     assert reconciler.get_expanded_account_name("abc: def") == "abc: def"
 
 
-@mock.patch(__name__ + ".reconciler.print")
+@mock.patch.object(reconciler, "print")
 def test_reconciled_status_report_no_mismatches(mock_print):
     accounts = {"a": reconciler.ReconData("fu: bar", "1997/01/01", 10.0, 10.0)}
     reconciler.reconciled_status_report(accounts)
@@ -1155,7 +1113,7 @@ def test_reconciled_status_report_no_mismatches(mock_print):
     mock_print.assert_called_once_with(expected)
 
 
-@mock.patch(__name__ + ".reconciler.print")
+@mock.patch.object(reconciler, "print")
 def test_reconciled_status_report_no_accounts(mock_print):
     accounts = {}
     reconciler.reconciled_status_report(accounts)
@@ -1171,8 +1129,8 @@ def test_reconciled_status_report_normal_return_value():
     assert reconciler.reconciled_status_report(accounts) is None
 
 
-@mock.patch(__name__ + ".reconciler.print_reconciled_status_line")
-@mock.patch(__name__ + ".reconciler.util.handle_error")
+@mock.patch.object(reconciler, "print_reconciled_status_line")
+@mock.patch.object(reconciler.util, "handle_error")
 def test_reconciled_status_report_mismatch(mock_handle_error, mock_print_status_line):
     accounts = {
         "fu: bar": reconciler.ReconData("f: bar", "1997/01/01", 10.0, 10.0),
@@ -1207,7 +1165,7 @@ def test_reconciled_status_report_mismatch_return_value():
     #       propagates back to command line...
 
 
-@mock.patch(__name__ + ".reconciler.get_reconciler_cache")
+@mock.patch.object(reconciler, "get_reconciler_cache")
 def test_get_accounts_reconciled_data(mock_get_cache):
     mock_get_cache.return_value = {
         "a: 401k: big co 500 idx": {},  # not sure if can happen
@@ -1256,9 +1214,9 @@ def test_get_accounts_reconciled_data(mock_get_cache):
     assert accounts == expected
 
 
-@mock.patch(__name__ + ".reconciler.get_ledger_output")
-@mock.patch(__name__ + ".reconciler.reconciled_status_report")
-@mock.patch(__name__ + ".reconciler.get_accounts_reconciled_data")
+@mock.patch.object(reconciler, "get_ledger_output")
+@mock.patch.object(reconciler, "reconciled_status_report")
+@mock.patch.object(reconciler, "get_accounts_reconciled_data")
 def test_reconciled_status(mock_get_accounts, mock_status_report, mock_ledger_output):
     # 'x: y' account with a 0 previous balance tests where ledger won't return
     # a balance line for it so that we need to check if the account is in the
@@ -1284,9 +1242,9 @@ def test_reconciled_status(mock_get_accounts, mock_status_report, mock_ledger_ou
     mock_status_report.assert_called_once_with(accounts)
 
 
-@mock.patch(__name__ + ".reconciler.get_ledger_output")
-@mock.patch(__name__ + ".reconciler.print")
-@mock.patch(__name__ + ".reconciler.get_accounts_reconciled_data")
+@mock.patch.object(reconciler, "get_ledger_output")
+@mock.patch.object(reconciler, "print")
+@mock.patch.object(reconciler, "get_accounts_reconciled_data")
 def test_reconciled_status_no_previously_reconciled(
     mock_get_accounts_reconciled_data, mock_print, mock_get_ledger_output
 ):
@@ -1299,9 +1257,9 @@ def test_reconciled_status_no_previously_reconciled(
     assert not mock_get_ledger_output.called
 
 
-@mock.patch(__name__ + ".reconciler.reconciled_status_report")
-@mock.patch(__name__ + ".reconciler.get_ledger_output")
-@mock.patch(__name__ + ".reconciler.get_accounts_reconciled_data")
+@mock.patch.object(reconciler, "reconciled_status_report")
+@mock.patch.object(reconciler, "get_ledger_output")
+@mock.patch.object(reconciler, "get_accounts_reconciled_data")
 def test_reconciled_status_no_cleared_balance_for_previously_reconciled(
     mock_get_accounts_reconciled_data, mock_get_ledger_output, mock_status_report
 ):
