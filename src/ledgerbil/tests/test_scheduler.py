@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 from textwrap import dedent
 
 import pytest
@@ -6,7 +7,6 @@ import pytest
 from .. import scheduler, util
 from ..ledgerbilexceptions import ERROR_RETURN_VALUE
 from ..ledgerfile import LedgerFile
-from . import filetester as FT
 from .test_schedulefile import schedule_testdata
 
 
@@ -47,7 +47,7 @@ def test_next_date_advances(ledger_file, schedule, enter_days, before, after):
     ledgerfile = LedgerFile(ledger_file(""))
 
     assert not scheduler.run_scheduler(ledgerfile, schedule_file)
-    assert FT.read_file(schedule_file) == get_schedule_file(
+    assert Path(schedule_file).read_text(encoding="utf-8") == get_schedule_file(
         util.get_date_string(after), schedule, enter_days
     )
 
@@ -77,8 +77,8 @@ def test_run_enter_days_less_than_one(ledger_file):
     journal = ledger_file("")
 
     assert not scheduler.run_scheduler(LedgerFile(journal), schedule_file)
-    assert FT.read_file(schedule_file) == schedule_data
-    assert FT.read_file(journal) == ""
+    assert Path(schedule_file).read_text(encoding="utf-8") == schedule_data
+    assert Path(journal).read_text(encoding="utf-8") == ""
 
 
 @pytest.mark.parametrize(

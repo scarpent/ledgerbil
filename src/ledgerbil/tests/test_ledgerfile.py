@@ -7,9 +7,10 @@ import pytest
 from ..ledgerbilexceptions import LdgReconcilerError
 from ..ledgerfile import LedgerFile
 from ..ledgerthing import LedgerThing
-from . import filetester as FT
 
-ROUND_TRIP = Path(FT.round_trip_file).read_text(encoding="utf-8")
+# a realistic journal: parsing then printing/writing it must reproduce it exactly
+ROUND_TRIP_FILE = Path(__file__).parent / "files" / "round-trip.ledger"
+ROUND_TRIP = ROUND_TRIP_FILE.read_text(encoding="utf-8")
 
 
 def test_file_problem(tmp_path, capsys):
@@ -27,7 +28,7 @@ def test_file_problem(tmp_path, capsys):
 
 
 def test_round_trip_print(capsys):
-    lfile = LedgerFile(FT.round_trip_file)
+    lfile = LedgerFile(str(ROUND_TRIP_FILE))
     lfile.print_file()
     assert capsys.readouterr().out == ROUND_TRIP
     assert lfile.rec_account_matched is None
