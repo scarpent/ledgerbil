@@ -4,26 +4,19 @@ from unittest import mock
 
 import pytest
 
-from ... import settings_getter
 from .. import investments
 
-
-class MockSettings:
-    LEDGER_DIR = "lmn"
-    LEDGER_FILES = ["blarg.ldg", "glurg.ldg"]
-    PRICES_FILE = os.path.join(LEDGER_DIR, "ijk")
-    LEDGER_COMMAND = ("ledger", "--market", "--price-db", PRICES_FILE)
-    INVESTMENT_DEFAULT_ACCOUNTS = "abc or cba"
-    INVESTMENT_DEFAULT_END_DATE = "xyz"
+PRICES_FILE = os.path.join("lmn", "ijk")
 
 
-class MockSettingsAltDefaults(MockSettings):
-    INVESTMENT_DEFAULT_ACCOUNTS = "fu or bar"
-    INVESTMENT_DEFAULT_END_DATE = "blarg"
-
-
-def setup_function():
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def investment_settings(sample_settings):
+    sample_settings.LEDGER_DIR = "lmn"
+    sample_settings.LEDGER_FILES = ["blarg.ldg", "glurg.ldg"]
+    sample_settings.PRICES_FILE = PRICES_FILE
+    sample_settings.LEDGER_COMMAND = ("ledger", "--market", "--price-db", PRICES_FILE)
+    sample_settings.INVESTMENT_DEFAULT_ACCOUNTS = "abc or cba"
+    sample_settings.INVESTMENT_DEFAULT_END_DATE = "xyz"
 
 
 @mock.patch.object(investments, "print")
@@ -36,14 +29,11 @@ def test_warn_negative_dollars(mock_print):
 
 def test_get_investment_command_options_defaults():
     expected = (
-        ("bal",)
-        + tuple(shlex.split(MockSettings.INVESTMENT_DEFAULT_ACCOUNTS))
-        + ("--no-total",)
-        + ("--end", MockSettings.INVESTMENT_DEFAULT_END_DATE)
+        ("bal",) + tuple(shlex.split("abc or cba")) + ("--no-total",) + ("--end", "xyz")
     )
     actual = investments.get_investment_command_options(
-        MockSettings.INVESTMENT_DEFAULT_ACCOUNTS,
-        MockSettings.INVESTMENT_DEFAULT_END_DATE,
+        "abc or cba",
+        "xyz",
     )
     assert actual == expected
 
@@ -51,13 +41,13 @@ def test_get_investment_command_options_defaults():
 def test_get_investment_command_options_shares():
     expected = (
         ("bal",)
-        + tuple(shlex.split(MockSettings.INVESTMENT_DEFAULT_ACCOUNTS))
+        + tuple(shlex.split("abc or cba"))
         + ("--no-total", "--exchange", ".")
-        + ("--end", MockSettings.INVESTMENT_DEFAULT_END_DATE)
+        + ("--end", "xyz")
     )
     actual = investments.get_investment_command_options(
-        MockSettings.INVESTMENT_DEFAULT_ACCOUNTS,
-        MockSettings.INVESTMENT_DEFAULT_END_DATE,
+        "abc or cba",
+        "xyz",
         shares=True,
     )
     assert actual == expected
@@ -73,11 +63,11 @@ def test_get_investment_command_options_account_with_spaces():
         "--exchange",
         ".",
         "--end",
-        MockSettings.INVESTMENT_DEFAULT_END_DATE,
+        "xyz",
     )
     actual = investments.get_investment_command_options(
         """no_space "with space" 'also with spaces'""",
-        MockSettings.INVESTMENT_DEFAULT_END_DATE,
+        "xyz",
         shares=True,
     )
     assert actual == expected
@@ -91,10 +81,7 @@ def test_get_lines_default_args(mock_get_ledger_output, mock_print):
     lines = investments.get_lines(args)
     assert lines == ["1", "2", "3"]
     mock_get_ledger_output.assert_called_once_with(
-        ("bal",)
-        + tuple(shlex.split(MockSettings.INVESTMENT_DEFAULT_ACCOUNTS))
-        + ("--no-total",)
-        + ("--end", MockSettings.INVESTMENT_DEFAULT_END_DATE)
+        ("bal",) + tuple(shlex.split("abc or cba")) + ("--no-total",) + ("--end", "xyz")
     )
     assert not mock_print.called
 
@@ -114,18 +101,21 @@ def test_get_lines_with_args(mock_get_ledger_output, mock_print):
 
 @mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_ledger_output")
-def test_get_lines_shares_and_alt_defaults(mock_get_ledger_output, mock_print):
-    settings_getter.settings = MockSettingsAltDefaults()
+def test_get_lines_shares_and_alt_defaults(
+    mock_get_ledger_output, mock_print, sample_settings
+):
+    sample_settings.INVESTMENT_DEFAULT_ACCOUNTS = "fu or bar"
+    sample_settings.INVESTMENT_DEFAULT_END_DATE = "blarg"
     args = investments.get_args([])
     mock_get_ledger_output.return_value = "1\n2\n3"
     lines = investments.get_lines(args, shares=True)
     assert lines == ["1", "2", "3"]
-    accounts = MockSettingsAltDefaults.INVESTMENT_DEFAULT_ACCOUNTS
+    accounts = "fu or bar"
     mock_get_ledger_output.assert_called_once_with(
         ("bal",)
         + tuple(shlex.split(accounts))
         + ("--no-total", "--exchange", ".")
-        + ("--end", MockSettingsAltDefaults.INVESTMENT_DEFAULT_END_DATE)
+        + ("--end", "blarg")
     )
     assert not mock_print.called
 
@@ -138,10 +128,7 @@ def test_get_lines_print_command(mock_get_ledger_output, mock_print):
     lines = investments.get_lines(args)
     assert lines == ["1", "2", "3"]
     mock_get_ledger_output.assert_called_once_with(
-        ("bal",)
-        + tuple(shlex.split(MockSettings.INVESTMENT_DEFAULT_ACCOUNTS))
-        + ("--no-total",)
-        + ("--end", MockSettings.INVESTMENT_DEFAULT_END_DATE)
+        ("bal",) + tuple(shlex.split("abc or cba")) + ("--no-total",) + ("--end", "xyz")
     )
     expected_print = (
         "ledger --market --price-db lmn/ijk -f lmn/blarg.ldg "
@@ -379,7 +366,7 @@ def test_main_no_params(mock_get_investment_report, mock_get_args):
     assert mock_get_investment_report.called
 
 
-# accounts and end default to settings (MockSettings here)
+# accounts and end default to settings (investment_settings here)
 INVESTMENTS_DEFAULTS = {"accounts": "abc or cba", "end": "xyz", "command": False}
 
 

@@ -9,14 +9,12 @@ from ..ledgerbilexceptions import LdgSchedulerError
 from ..schedulething import ScheduleThing
 
 
+@pytest.fixture(autouse=True)
 def reset_schedule_thing():
+    """ScheduleThing keeps the file config in class attributes."""
     ScheduleThing.do_file_config = True
     ScheduleThing.enter_days = 0
     ScheduleThing.entry_boundary_date = None
-
-
-def setup_function():
-    reset_schedule_thing()
 
 
 def test_repr():

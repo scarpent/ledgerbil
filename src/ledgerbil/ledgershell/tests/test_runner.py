@@ -3,18 +3,14 @@ from unittest import mock
 
 import pytest
 
-from ... import settings_getter
 from .. import runner
 
 
-class MockSettings:
-    LEDGER_COMMAND = ("ledger",)
-    LEDGER_DIR = "xyz"
-    LEDGER_FILES = ["blarg.ldg", "glurg.ldg"]
-
-
-def setup_function():
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def ledger_settings(sample_settings):
+    sample_settings.LEDGER_COMMAND = ("ledger",)
+    sample_settings.LEDGER_DIR = "xyz"
+    sample_settings.LEDGER_FILES = ["blarg.ldg", "glurg.ldg"]
 
 
 class MockProcess:
@@ -30,16 +26,16 @@ class MockProcess:
 
 
 def test_get_ledger_command():
-    file1 = os.path.join(MockSettings.LEDGER_DIR, "blarg.ldg")
-    file2 = os.path.join(MockSettings.LEDGER_DIR, "glurg.ldg")
+    file1 = os.path.join("xyz", "blarg.ldg")
+    file2 = os.path.join("xyz", "glurg.ldg")
     expected = ("ledger", "-f", file1, "-f", file2)
     actual = runner.get_ledger_command()
     assert actual == expected
 
 
 def test_get_ledger_command_with_options():
-    file1 = os.path.join(MockSettings.LEDGER_DIR, "blarg.ldg")
-    file2 = os.path.join(MockSettings.LEDGER_DIR, "glurg.ldg")
+    file1 = os.path.join("xyz", "blarg.ldg")
+    file2 = os.path.join("xyz", "glurg.ldg")
     expected = ("ledger", "-f", file1, "-f", file2, "booga booga")
     actual = runner.get_ledger_command(("booga booga",))
     assert actual == expected

@@ -3,17 +3,14 @@ from unittest import mock
 
 import pytest
 
-from .. import portfolio, settings_getter
+from .. import portfolio
 from ..colorable import Colorable
 from ..ledgerbilexceptions import LdgPortfolioError
 
 
-class MockSettings:
-    PORTFOLIO_FILE = "abcd"
-
-
-def setup_function():
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def portfolio_file(sample_settings):
+    sample_settings.PORTFOLIO_FILE = "abcd"
 
 
 BIG_CO = 0

@@ -14,20 +14,13 @@ pytestmark = pytest.mark.ledger
 LEDGER = "ledger"
 
 
-class MockSettings:
-    LEDGER_COMMAND = (LEDGER,)
-    LEDGER_DIR = str(Path(__file__).parent / "files")
-    LEDGER_FILES = ["grid-end-to-end.ldg"]
-    NETWORTH_ACCOUNTS = settings_getter.defaults["NETWORTH_ACCOUNTS"]
-    DATE_FORMAT_MONTH = settings_getter.defaults["DATE_FORMAT_MONTH"]
-
-
-class MockSettingsAltDateFormat(MockSettings):
-    DATE_FORMAT_MONTH = "%Y-%m"
-
-
-def setup_function():
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def grid_ledger(sample_settings):
+    sample_settings.LEDGER_COMMAND = (LEDGER,)
+    sample_settings.LEDGER_DIR = str(Path(__file__).parent / "files")
+    sample_settings.LEDGER_FILES = ["grid-end-to-end.ldg"]
+    sample_settings.NETWORTH_ACCOUNTS = settings_getter.defaults["NETWORTH_ACCOUNTS"]
+    sample_settings.DATE_FORMAT_MONTH = settings_getter.defaults["DATE_FORMAT_MONTH"]
 
 
 def test_get_grid_report_flat_report_expenses(golden):
@@ -263,8 +256,8 @@ def test_get_grid_report_networth_flat_report_transposed():
     assert Colorable.get_plain_string(report) == expected
 
 
-def test_get_grid_report_networth_flat_report_different_date_format():
-    settings_getter.settings = MockSettingsAltDateFormat()
+def test_get_grid_report_networth_flat_report_different_date_format(sample_settings):
+    sample_settings.DATE_FORMAT_MONTH = "%Y-%m"
     args, ledger_args = grid.get_args(
         ["--net-worth", "--month", "--begin", "2017/01", "--end", "2018"]
     )

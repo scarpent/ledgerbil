@@ -10,22 +10,10 @@ from ...colorable import Colorable
 from .. import grid
 
 
-class MockSettings:
-    NETWORTH_ACCOUNTS = "(^fu ^bar)"
-    DATE_FORMAT_MONTH = settings_getter.defaults["DATE_FORMAT_MONTH"]
-
-
-class MockSettingsAltDateFormat:
-    NETWORTH_ACCOUNTS = "(^bar ^fu)"
-    DATE_FORMAT_MONTH = "%Y-%m"
-
-
-class MockSettingsEmpty:
-    pass
-
-
-def setup_function():
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def grid_settings(sample_settings):
+    sample_settings.NETWORTH_ACCOUNTS = "(^fu ^bar)"
+    sample_settings.DATE_FORMAT_MONTH = settings_getter.defaults["DATE_FORMAT_MONTH"]
 
 
 @mock.patch.object(grid, "get_ledger_output")
@@ -82,8 +70,9 @@ def test_get_period_names_months(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_period_names_months_different_format(mock_ledger_output):
-    settings_getter.settings = MockSettingsAltDateFormat()
+def test_get_period_names_months_different_format(mock_ledger_output, sample_settings):
+    sample_settings.NETWORTH_ACCOUNTS = "(^bar ^fu)"
+    sample_settings.DATE_FORMAT_MONTH = "%Y-%m"
     output = dedent("""\
         2017-11 - 2017-11       <Total>                  0         0
         2017-12 - 2017-12       <Total>                  0         0
@@ -466,8 +455,11 @@ def test_get_column_networth_month(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_column_networth_month_different_date_format(mock_ledger_output):
-    settings_getter.settings = MockSettingsAltDateFormat()
+def test_get_column_networth_month_different_date_format(
+    mock_ledger_output, sample_settings
+):
+    sample_settings.NETWORTH_ACCOUNTS = "(^bar ^fu)"
+    sample_settings.DATE_FORMAT_MONTH = "%Y-%m"
     output = dedent("""\
                   $ 8,270.61  assets
                  $ -4,424.04  liabilities
@@ -482,10 +474,14 @@ def test_get_column_networth_month_different_date_format(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_column_networth_default_networth_accounts(mock_ledger_output):
+def test_get_column_networth_default_networth_accounts(
+    mock_ledger_output, sample_settings
+):
     """get_column_networth should use a default for NETWORTH_ACCOUNTS
     if the setting is not present"""
-    settings_getter.settings = MockSettingsEmpty()
+    # not configured: the defaults apply
+    del sample_settings.NETWORTH_ACCOUNTS
+    del sample_settings.DATE_FORMAT_MONTH
     output = dedent("""\
                   $ 8,270.61  assets
                  $ -4,424.04  liabilities

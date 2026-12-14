@@ -7,16 +7,9 @@ import pytest
 from .. import settings_getter, util
 
 
-class MockSettings:
-    DATE_FORMAT = settings_getter.defaults["DATE_FORMAT"]
-
-
-class MockSettingsAltDateFormat:
-    DATE_FORMAT = "%Y-%m-%d"
-
-
-def setup_function():
-    settings_getter.settings = MockSettings()
+@pytest.fixture(autouse=True)
+def default_date_format(sample_settings):
+    sample_settings.DATE_FORMAT = settings_getter.defaults["DATE_FORMAT"]
 
 
 @pytest.mark.parametrize(
@@ -43,8 +36,8 @@ def test_get_date_string():
     assert util.get_date_string(date(1999, 12, 3)) == "1999/12/03"
 
 
-def test_get_date_string_different_default_format():
-    settings_getter.settings = MockSettingsAltDateFormat()
+def test_get_date_string_different_default_format(sample_settings):
+    sample_settings.DATE_FORMAT = "%Y-%m-%d"
     assert util.get_date_string(date(1999, 12, 3)) == "1999-12-03"
 
 
@@ -58,8 +51,8 @@ def test_get_date():
     assert util.get_date("1999/12/03") == date(1999, 12, 3)
 
 
-def test_get_date_with_different_default_format():
-    settings_getter.settings = MockSettingsAltDateFormat()
+def test_get_date_with_different_default_format(sample_settings):
+    sample_settings.DATE_FORMAT = "%Y-%m-%d"
     assert util.get_date("1999-12-03") == date(1999, 12, 3)
 
 
