@@ -1,2 +1,51 @@
-[tool.black]
-target_version = ['py310']
+[project]
+name = "ledgerbil"
+version = "0.1.0"
+description = "Helpers for working with ledger-cli journal files"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.13"
+dependencies = [
+    "python-dateutil",
+]
+
+[project.scripts]
+ledgerbil = "ledgerbil.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipdb",
+    "ipython",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "syntax", "scripts"]
+norecursedirs = [".*", "__pycache__", "ve"]
+addopts = "--cov ledgerbil --cov scripts --cov-report term-missing -q --color=yes --no-cov-on-fail --cov-branch --verbose"
+markers = [
+    "ledger: runs the ledger command; skipped if ledger isn't installed",
+    "git: runs git; skipped if git isn't installed",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+extend-exclude = ["ve"]
+
+[tool.ruff.lint]
+# E/F/W: pycodestyle + pyflakes (flake8); B: bugbear; A: builtins;
+# C4: comprehensions; COM: commas; I: isort
+select = ["E", "F", "W", "B", "A", "C4", "COM", "I"]
+ignore = [
+    "COM812",  # missing trailing comma (conflicts with ruff format)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["convert_settings", "yaml_tmlanguage_helper"]

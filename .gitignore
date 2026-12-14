@@ -1,5 +1,4 @@
 *.iml
-*.out
 *.pyc
 *.sublime-project
 *.sublime-workspace
@@ -7,7 +6,6 @@
 .cache
 .coverage
 .idea
-.ledgerbil_cache_test
 .pytest_cache
 .python-version
 .vscode
@@ -20,3 +18,4 @@ temp*.csv
 tempp*
 tmpp*
 ve
+.venv

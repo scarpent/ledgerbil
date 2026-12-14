@@ -1,0 +1,7 @@
+#!/bin/sh
+# Lint and format check before each commit.
+# Enable with: git config core.hooksPath .githooks
+# Checks the working tree, not just what's staged. Skip with --no-verify.
+set -e
+uv run --quiet ruff check .
+uv run --quiet ruff format --check .
