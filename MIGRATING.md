@@ -36,9 +36,10 @@ git pull
 uv sync
 ```
 
-`uv sync` makes a `.venv` in the clone. Run ledgerbil with
-`uv run main.py ...`, or activate `.venv` and run `python main.py ...`
-as before. If you made a virtualenv inside the clone from
+`uv sync` makes a `.venv` in the clone and installs ledgerbil into it.
+Run ledgerbil with `uv run ledgerbil ...`, or activate `.venv` and run
+`ledgerbil ...`. `python main.py ...` also still works with `.venv`
+activated. If you made a virtualenv inside the clone from
 `requirements.txt`, under a name other than `.venv`, delete it.
 
 ## 2. Create ledgerbil.toml in your ledger directory
@@ -133,13 +134,23 @@ stays. ledgerbil doesn't read that file, so keep it for reference or
 delete it. If you already deleted the file the link pointed to, remove
 the broken link anyway.
 
+The ledgerbil code is in `src/ledgerbil/` now. git left the root
+`ledgerbil/` directory in place only because it held files that git
+doesn't track. After you remove `settings.py`, the directory usually
+holds only `__pycache__` folders. Check that nothing of yours is in it,
+then remove it:
+
+```
+rm -r ~/ledgerbil/ledgerbil
+```
+
 ## 5. Check
 
 From the clone:
 
 ```
 cd ~/ledgerbil
-uv run main.py pass bal --depth 1
+uv run ledgerbil pass bal --depth 1
 ```
 
 This runs ledger with your `ledger_files` and `ledger_args`, so it shows

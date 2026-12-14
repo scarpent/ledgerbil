@@ -1,30 +1,12 @@
 #!/usr/bin/env python3
+"""Shim so `python3 main.py` keeps working; prefer `ledgerbil` or `uv run ledgerbil`."""
+
 import sys
+from pathlib import Path
 
-from ledgerbil import ledgerbil, portfolio
-from ledgerbil.ledgershell import grid, investments, passthrough
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-
-def main(argv=None):
-    if argv is None:
-        argv = sys.argv[1:]
-
-    command = argv[0] if argv else ""
-
-    other = {
-        "grid": grid,
-        "inv": investments,
-        "investments": investments,
-        "pass": passthrough,
-        "port": portfolio,
-        "portfolio": portfolio,
-    }
-
-    if command not in other:
-        return ledgerbil.main(argv)
-    else:
-        return other[command].main(argv[1:])
-
+from ledgerbil.__main__ import main  # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main())  # pragma: no cover
+    sys.exit(main())

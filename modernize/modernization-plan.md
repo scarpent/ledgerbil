@@ -4,9 +4,19 @@
 > branch. Delete it before merging to `main`.
 
 Bring the public ledgerbil up to parity with the modernized private fork
-(`../ledgerbil`, see its `docs/modernization-plan.md` and
+(cloned at `~/src/ledgerbil2`; see its `docs/modernization-plan.md` and
 `docs/modernize-tests-plan.md`): its tooling, layout, CLI and tests. **No new
 features.** This plan ends at parity; there is no roadmap beyond it.
+
+**Keep the two repos similar, so later bug fixes and other changes port
+from private to public with little work.** For each item, read the private
+commit(s) it names (`git -C ~/src/ledgerbil2 show <sha>`) and match their
+file layout, names, and code where the feature set allows. Where public
+must differ (the main.py shim, the legacy flag form, the settings.py stop
+check and `MIGRATING.md`, `scripts/convert_settings.py`), keep the
+difference in its own file or block when possible, so that shared files
+stay identical except for private-only features. Note each deliberate
+difference here.
 
 All the work happens on the `modernize` branch. The README and CONTRIBUTING
 edits already on that branch are the user's; keep them (CONTRIBUTING.md stays).
@@ -66,7 +76,8 @@ branch coverage on 3.13 and 3.14.
 
 Mirrors the private fork's Phase 1, items 5–7, without the features above.
 
-1. **src layout + real entry point** — `ledgerbil/` → `src/ledgerbil/`;
+1. ✅ **src layout + real entry point** (2026-12-14, from private
+   `1158efc`) — `ledgerbil/` → `src/ledgerbil/`;
    `main.py` → `src/ledgerbil/__main__.py`; `[project.scripts] ledgerbil`
    with the `uv_build` backend, so `uv run ledgerbil` and
    `python -m ledgerbil` work. Keep a root `main.py` shim so
@@ -77,6 +88,17 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
      stop check still finds it, and fix `MIGRATING_DOC` (it's derived from
      `LEGACY_SETTINGS_FILE`). `scripts/convert_settings.py` doesn't import
      ledgerbil and computes its own default path, so it needs no change.
+   - Done as in private: `[project.scripts]`, `uv_build>=0.13,<0.14`,
+     `testpaths`, `--cov ledgerbil` (plus `--cov scripts` here), help and
+     README show `ledgerbil` instead of `ledgerbil/main.py`, the same
+     `__main__.py` (except the exit code fix from Phase 2 item 3) and the
+     same `test_main.py`. The shim is private's, before `8e5bb3a` removed
+     it.
+   - Deliberate differences: the shim stays, and its tests live in
+     `src/ledgerbil/tests/test_entry_points.py` (not in `test_main.py`), so the shared
+     file matches. `settings_getter.REPO_DIR` points the stop check at the
+     repo root's `ledgerbil/settings.py`, where git leaves an old one.
+     `MIGRATING.md` step 4 says to remove the leftover root `ledgerbil/`.
    - Don't `uv tool install` the public repo on a machine that has the
      private one installed: both are a `ledgerbil` command from a
      `ledgerbil` package, and the second install replaces the first.

@@ -7,11 +7,10 @@ Walk through what an existing user of the public ledgerbil goes through when
 ideally no ledger at first. Record each step's output in a notes file so the
 "before" and "after" can be diffed.
 
-This covers the branch as it stands after Phase 2 item 3 (the settings move,
-with migration as a doc: `MIGRATING.md`)
-and the grid fix: commands still run as `python main.py ...`. Rerun it when
-Phase 2 is done, and add the `ledgerbil` command, the subcommands, and the
-deprecated legacy switches (section 5).
+This covers the branch as it stands after Phase 2 items 1 and 3 (src
+layout and the `ledgerbil` command; the settings move, with migration as a
+doc: `MIGRATING.md`) and the grid fix. Rerun it when Phase 2 is done, and
+add the subcommands and the deprecated legacy switches (section 5).
 
 ## 0. Prerequisites
 
@@ -138,8 +137,13 @@ uv sync
 
 Check:
 
-- `ledgerbil/settings.py` (the symlink) is still there: it's untracked, so
-  switching branches leaves it alone. `git status` stays clean.
+- `ledgerbil/settings.py` (the symlink) is still there, at the root, though
+  the package is now in `src/ledgerbil/`: it's untracked, so switching
+  branches leaves it (and any `__pycache__`) alone. `git status` stays
+  clean.
+- `uv run ledgerbil --help`, `uv run python -m ledgerbil --help` and
+  `uv run main.py --help` all show `usage: ledgerbil ...`. With `.venv`
+  activated, plain `ledgerbil` works too.
 - `requirements.txt`, `Dockerfile`, `settings.py.example` are gone;
   `uv.lock` and `sample/ledgerbil.toml` are new.
 
@@ -244,9 +248,11 @@ Then MIGRATING.md step 4:
 
 ```
 rm ~/ledgerbil/ledgerbil/settings.py
+ls -A ~/ledgerbil/ledgerbil     # only __pycache__ folders
+rm -r ~/ledgerbil/ledgerbil
 ```
 
-Then step 5 (`uv run main.py pass bal --depth 1` from the clone) works.
+Then step 5 (`uv run ledgerbil pass bal --depth 1` from the clone) works.
 To see the other error, comment out `ledger_files` in the toml: `pass`
 says `LEDGER_FILES is not set in .../ledger-live/ledgerbil.toml`. Put it
 back.
@@ -320,9 +326,4 @@ toml next to a journal, edit it, run from there.
 - The same through the subcommands (`reconcile`, `sort`, `schedule
   --next-date`, `reconcile --status`), including the `journal_file` /
   `schedule_file` defaults once those lines are uncommented.
-- `python main.py ...` still works (the shim), and `python -m ledgerbil`.
-- A `settings.py` left at the old `ledgerbil/settings.py` path after the src
-  move is still caught by the stop check (which still names the right
-  `MIGRATING.md` path), and is still `scripts/convert_settings.py`'s
-  default input.
 - `MIGRATING.md` covers the Phase 2 changes too.

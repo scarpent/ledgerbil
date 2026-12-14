@@ -478,7 +478,7 @@ def get_grid(row_headers, columns):
 
 
 def get_args(args):
-    program = "ledgerbil/main.py grid"
+    program = "ledgerbil grid"
     description = dedent("""\
         Show ledger balance report in tabular form with years or months as the
         columns. Begin, end, and period params are handled as ledger interprets
@@ -486,7 +486,7 @@ def get_args(args):
 
         Don't specify bal, balance, reg, or register!
 
-        e.g. ./main.py grid expenses -p 'last 2 years' will show expenses for
+        e.g. ledgerbil grid expenses -p 'last 2 years' will show expenses for
         last two years with separate columns for the years.
 
         Begin and end dates only determine the range for which periods will be

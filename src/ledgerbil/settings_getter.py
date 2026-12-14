@@ -35,9 +35,15 @@ PATH_SETTINGS = (
     "RECONCILER_CACHE_FILE",
 )
 
-# Where settings lived before ledgerbil.toml; see MIGRATING.md
-LEGACY_SETTINGS_FILE = Path(__file__).parent / "settings.py"
-MIGRATING_DOC = LEGACY_SETTINGS_FILE.parent.parent / "MIGRATING.md"
+# The root of a clone. (In an installed copy, it's somewhere in the
+# environment, and neither file below exists.)
+REPO_DIR = Path(__file__).resolve().parents[2]
+
+# Where settings lived before ledgerbil.toml, at the repo root's
+# ledgerbil/settings.py, where git left it when the package moved to
+# src/; see MIGRATING.md
+LEGACY_SETTINGS_FILE = REPO_DIR / "ledgerbil" / "settings.py"
+MIGRATING_DOC = REPO_DIR / "MIGRATING.md"
 
 account_aliases = {
     r"^a:": "assets:",

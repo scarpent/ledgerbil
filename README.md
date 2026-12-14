@@ -114,12 +114,17 @@ or newer. Upgrading an install that uses `ledgerbil/settings.py`? See
 [MIGRATING.md](MIGRATING.md).
 
 ```
-uv sync                 # create .venv with dependencies
+uv sync                 # create .venv with dependencies and ledgerbil
 uv run pytest           # run the test suite
 uv run ruff check .     # lint
 uv run ruff format .    # format
-uv run main.py --help   # run ledgerbil
+uv run ledgerbil --help # run ledgerbil
 ```
+
+`uv run ledgerbil` works from inside the clone, and with
+`uv run --project <clone> ledgerbil` from anywhere. With `.venv`
+activated, `ledgerbil`, `python -m ledgerbil` and `python main.py` all
+work too.
 
 The tests always use the sample data and config in `sample/`. To try
 ledgerbil on the sample data, run it from the `sample` directory, or
@@ -141,10 +146,9 @@ git config core.hooksPath .githooks
 current state of exciting features:
 
 ```
-$ ./main.py --help
+$ ledgerbil --help
 
-usage: ledgerbil/main.py [-h] [-f FILE] [-S] [-r ACCT] [-R] [-s FILE]
-                         [-n]
+usage: ledgerbil [-h] [-f FILE] [-S] [-r ACCT] [-R] [-s FILE] [-n]
 
 {helpful text omitted}
 
@@ -167,7 +171,7 @@ optional arguments:
                              transaction
 
 other commands (run with -h to see command help):
-    ledgerbil/main.py
+    ledgerbil
         grid                    ledger reports in year/month tables
         investments (or inv)    nicer view of shares and dollars
         pass                    passthrough to ledger
@@ -213,7 +217,7 @@ At the top of the file, for example:
 This determines how many days ahead transactions should be entered into
 the specified ledger file. Perhaps you'll run:
 
-    python main.py --file journal.ledger --schedule schedule.ldg
+    ledgerbil --file journal.ledger --schedule schedule.ldg
 
 This will read the ``schedule.ldg`` file and create new entries in
 ``journal.ledger`` up to 40 days into THE FUTURE. ``schedule.ldg`` will
@@ -321,7 +325,7 @@ Interactively reconcile the account matching `ACCT` regex.
 
 Example usage:
 
-    python main.py --file journal.ledger --reconcile 'bank: xyz'
+    ledgerbil --file journal.ledger --reconcile 'bank: xyz'
 
 You can specify a regex for `--reconcile`, e.g. `bank..xyz$` would also
 work and prevent a match on your other account `bank: xyzzyx`.
@@ -396,7 +400,7 @@ Let's see the reconciler in action. For an example file:
 (Note that there is pretty coloring in real life.)
 
 ```
-$ ./main.py -f xyz.ldg -r cash
+$ ledgerbil -f xyz.ldg -r cash
 
    1. 2016/10/26    $-10.00   lorem
    2. 2016/10/29    $-20.00   ipsum
@@ -610,11 +614,10 @@ If you used `ledgerbil/settings.py` before, see
 ### grid
 
 ```
-usage: ledgerbil/main.py grid [-h] [-y | -m] [-b DATE] [-e DATE]
-                              [-p PERIOD] [--current] [--depth N]
-                              [--payees] [--net-worth] [--limit-rows N]
-                              [-T] [-s SORT] [-t] [--csv] [--tab]
-                              [--no-color]
+usage: ledgerbil grid [-h] [-y | -m] [-b DATE] [-e DATE] [-p PERIOD]
+                      [--current] [--depth N] [--payees] [--net-worth]
+                      [--limit-rows N] [-T] [-s SORT] [-t] [--csv] [--tab]
+                      [--no-color]
 
 Show ledger balance report in tabular form with years or months as the
 columns. Begin, end, and period params are handled as ledger interprets
@@ -622,7 +625,7 @@ them, and all arguments not defined here are passed through to ledger.
 
 Don't specify bal, balance, reg, or register!
 
-e.g. ./main.py grid expenses -p 'last 2 years' will show expenses for
+e.g. ledgerbil grid expenses -p 'last 2 years' will show expenses for
 last two years with separate columns for the years.
 
 Begin and end dates only determine the range for which periods will be
@@ -667,7 +670,7 @@ optional arguments:
 ### investments (or inv)
 
 ```
-usage: ledgerbil/main.py inv [-h] [-a ACCOUNTS] [-e DATE] [-c]
+usage: ledgerbil inv [-h] [-a ACCOUNTS] [-e DATE] [-c]
 
 Viewing shares with --exchange is kind of weird in ledger. This creates
 a report that shows share totals and dollar amounts in a nicer way.
@@ -686,7 +689,7 @@ This is useful for running ledger against the sample files included
 in this repo, e.g. from the `sample` directory.
 
 ```
-usage: ledgerbil/main.py pass [-h] [--command]
+usage: ledgerbil pass [-h] [--command]
 
 Pass through args to ledger, running ledger with config from
 ledgerbil.toml
@@ -732,8 +735,8 @@ It is currently a breathtakingly manual process to add data to the
 it, even if it made any sense.
 
 ```
-usage: ledgerbil/main.py port [-h] [-a REGEX] [-L LABELS] [-c] [-C]
-                              [-s SORT] [-H] [-l]
+usage: ledgerbil port [-h] [-a REGEX] [-L LABELS] [-c] [-C] [-s SORT] [-H]
+                      [-l]
 
 Portfolio! This is currently independent of ledger data although
 eventually some integration would be swell. Uses a json data file

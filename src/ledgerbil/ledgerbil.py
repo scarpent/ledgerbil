@@ -51,7 +51,7 @@ def matching_account_found(ledgerfiles, reconcile_account):
 
 
 def get_args(args):
-    program = "ledgerbil/main.py"
+    program = "ledgerbil"
     description = dedent("""\
         ledgerbil works with ledger cli files. It supports a vague subset of
         ledger as used and tested by its author.

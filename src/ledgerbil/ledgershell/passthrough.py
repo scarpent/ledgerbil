@@ -5,7 +5,7 @@ from .runner import get_ledger_command, get_ledger_output
 
 
 def get_args(args):
-    program = "ledgerbil/main.py pass"
+    program = "ledgerbil pass"
     description = dedent("""\
         Pass through args to ledger, running ledger with config from
         ledgerbil.toml

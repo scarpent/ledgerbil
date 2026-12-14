@@ -9,6 +9,13 @@ dependencies = [
     "python-dateutil",
 ]
 
+[project.scripts]
+ledgerbil = "ledgerbil.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = [
     "ipdb",
@@ -18,12 +25,10 @@ dev = [
     "ruff",
 ]
 
-[tool.uv]
-package = false
-
 [tool.pytest.ini_options]
+testpaths = ["src", "syntax", "scripts"]
 norecursedirs = [".*", "__pycache__", "ve"]
-addopts = "--cov . --cov-report term-missing -q --color=yes --no-cov-on-fail --cov-branch --verbose"
+addopts = "--cov ledgerbil --cov scripts --cov-report term-missing -q --color=yes --no-cov-on-fail --cov-branch --verbose"
 
 [tool.ruff]
 line-length = 88

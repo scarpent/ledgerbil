@@ -548,7 +548,7 @@ def get_portfolio_data():
 
 
 def get_args(args):
-    program = "ledgerbil/main.py port"
+    program = "ledgerbil port"
     description = dedent("""\
         Portfolio! This is currently independent of ledger data although
         eventually some integration would be swell. Uses a json data file
