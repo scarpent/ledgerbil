@@ -61,6 +61,12 @@ the same settings as toml. Give it a path to read another `settings.py`,
 and leave out `-o` to print the toml instead. It won't overwrite an
 existing file. Check the result against your `settings.py`.
 
+`settings.py` has no setting for the default journal and schedule
+files, so the result has `journal_file` and `schedule_file` as comments
+with example names. To run `ledgerbil sort`, `ledgerbil reconcile` and
+`ledgerbil schedule` without file arguments, uncomment them and put in
+your own file names.
+
 ### By hand
 
 Copy [`sample/ledgerbil.toml`](sample/ledgerbil.toml) to
