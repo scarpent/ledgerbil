@@ -1,5 +1,16 @@
 # Testing
 
-Every test runs against the sample config, `sample/ledgerbil.toml`, with
-the reconciler cache in a temporary directory (see the root `conftest.py`),
-so tests never read your own ledgerbil.toml.
+```
+uv run pytest
+```
+
+Tests run against `sample/ledgerbil.toml` (see the autouse `sample_settings`
+fixture in the top-level `conftest.py`), never a real config. Coverage must
+stay at 100% (branch).
+
+Tests marked `ledger` or `git` run those commands and are skipped if the
+command isn't installed.
+
+The older tests are being converted to current pytest style a file at a time;
+see [modernize/modernize-tests-plan.md](../../../modernize/modernize-tests-plan.md) for
+the conventions new and converted tests follow.

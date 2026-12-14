@@ -9,9 +9,6 @@ testfile = os.path.join(testdir, "test.ledger")
 sortedfile = os.path.join(testdir, "test-already-sorted.ledger")
 alpha_unsortedfile = os.path.join(testdir, "test-alpha-unsorted.ledger")
 alpha_sortedfile = os.path.join(testdir, "test-alpha-sorted.ledger")
-readonlyfile = os.path.join(testdir, "test-read-only.ledger")
-
-testschedulefileledger = os.path.join(testdir, "test-schedule.ledger")
 test_enter_lessthan1 = os.path.join(testdir, "test-schedule-enter-days-lt1.ldg")
 
 test_rec_multiple_match = os.path.join(testdir, "reconcile-multiple-match.ldg")
