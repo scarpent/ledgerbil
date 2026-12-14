@@ -9,7 +9,6 @@ from dateutil.relativedelta import relativedelta
 from .. import __main__ as main
 from .. import ledgerbil, util
 from ..ledgerbilexceptions import ERROR_RETURN_VALUE
-from . import filetester as FT
 from .test_schedulefile import schedule_testdata
 
 BAD_SCHEDULE_CONFIG_ERROR = dedent("""\
@@ -30,6 +29,33 @@ SHARES_WITH_NON_SHARES = """\
     """
 
 
+UNSORTED = """\
+    ; a leading comment stays at the top
+
+    2013/03/30 later
+        e: misc                                 $5
+        a: cash
+
+    2013/01/01 earlier
+        e: misc                                 $5
+        a: cash
+
+    """
+
+SORTED = """\
+    ; a leading comment stays at the top
+
+    2013/01/01 earlier
+        e: misc                                 $5
+        a: cash
+
+    2013/03/30 later
+        e: misc                                 $5
+        a: cash
+
+    """
+
+
 def read(path):
     return Path(path).read_text(encoding="utf-8")
 
@@ -37,24 +63,24 @@ def read(path):
 # sort
 
 
-@pytest.mark.parametrize("unsorted", [FT.alpha_sortedfile, FT.alpha_unsortedfile])
-def test_sort(ledger_file, unsorted):
-    journal = ledger_file(read(unsorted))
+@pytest.mark.parametrize("before", [UNSORTED, SORTED], ids=["unsorted", "sorted"])
+def test_sort(ledger_file, before):
+    journal = ledger_file(before)
     main.main(["sort", "--file", journal])
-    assert read(journal) == read(FT.alpha_sortedfile)
+    assert read(journal) == dedent(SORTED)
 
 
 def test_sort_needs_matching_date_format(ledger_file, sample_settings):
     sample_settings.DATE_FORMAT = "%Y-%m-%d"
-    journal = ledger_file(read(FT.alpha_unsortedfile))
+    journal = ledger_file(UNSORTED)
     main.main(["sort", "--file", journal])
-    assert read(journal) == read(FT.alpha_unsortedfile)
+    assert read(journal) == dedent(UNSORTED)
 
 
 def test_sort_multiple_files(ledger_file):
-    files = [ledger_file(read(FT.alpha_unsortedfile), name) for name in ("a", "b")]
+    files = [ledger_file(UNSORTED, name) for name in ("a", "b")]
     main.main(["sort", "--file", files[0], "--file", files[1]])
-    assert [read(f) for f in files] == [read(FT.alpha_sortedfile)] * 2
+    assert [read(f) for f in files] == [dedent(SORTED)] * 2
 
 
 # schedule
@@ -121,22 +147,22 @@ def test_scheduler_then_sort(ledger_file):
         util.get_date_string(date.today() + relativedelta(months=6)), SCHEDULE
     )
     schedule = ledger_file(nothing_due, "schedule.ldg")
-    journal = ledger_file(read(FT.alpha_unsortedfile))
+    journal = ledger_file(UNSORTED)
 
     main.main(["schedule", schedule, "--file", journal, "--sort"])
 
-    assert read(journal) == read(FT.alpha_sortedfile)
+    assert read(journal) == dedent(SORTED)
 
 
 def test_scheduler_error_skips_sort(ledger_file, capsys):
     schedule = ledger_file(";; scheduler enter 321 days", "schedule.ldg")
-    journal = ledger_file(read(FT.alpha_unsortedfile))
+    journal = ledger_file(UNSORTED)
 
     result = main.main(["schedule", schedule, "--file", journal, "--sort"])
 
     assert result == ERROR_RETURN_VALUE
     assert capsys.readouterr().err == BAD_SCHEDULE_CONFIG_ERROR
-    assert read(journal) == read(FT.alpha_unsortedfile)
+    assert read(journal) == dedent(UNSORTED)
 
 
 def test_next_scheduled_date(ledger_file, capsys):
@@ -156,6 +182,22 @@ def test_next_scheduled_date_error(ledger_file, capsys):
 # reconcile
 
 
+MULTIPLE_MATCHES = """\
+    2016/10/22 payee
+        e: category
+        a: checking down                        $-10
+
+    2016/10/22 blah
+        e: blah
+        a: checking up                          $-25
+
+    2016/10/22 aigh
+        e: blarg
+        a: cash in                              $-25
+        a: cash out                             $-25
+    """
+
+
 @pytest.mark.parametrize(
     "account, matches",
     [
@@ -163,24 +205,35 @@ def test_next_scheduled_date_error(ledger_file, capsys):
         ("cash", ["cash in", "cash out"]),  # in the same transaction
     ],
 )
-def test_reconcile_multiple_matches(capsys, account, matches):
-    main.main(["reconcile", account, "--file", FT.test_rec_multiple_match])
+def test_reconcile_multiple_matches(ledger_file, capsys, account, matches):
+    main.main(["reconcile", account, "--file", ledger_file(MULTIPLE_MATCHES)])
     assert capsys.readouterr().err == (
         "More than one matching account:\n"
         + "".join(f"    a: {match}\n" for match in matches)
     )
 
 
-def test_reconcile_multiple_statuses(capsys):
-    main.main(["reconcile", "mattress", "--file", FT.test_rec_multiple_match])
+def test_reconcile_multiple_statuses(ledger_file, capsys):
+    journal = ledger_file("""\
+        2016/10/08 zillion
+            i: fwurmious        $-1000
+            a: mattress         $500
+          ! a: mattress
+        """)
+    main.main(["reconcile", "mattress", "--file", journal])
     assert capsys.readouterr().err == (
         "Unhandled multiple statuses: 2016/10/08 zillion\n"
     )
 
 
 @pytest.mark.parametrize("copies", [1, 2])
-def test_reconcile_no_matching_account(capsys, copies):
-    files = ["--file", FT.test_reconcile] * copies
+def test_reconcile_no_matching_account(ledger_file, capsys, copies):
+    journal = ledger_file("""\
+        2016/10/22 payee
+            e: category
+            a: checking                         $-10
+        """)
+    files = ["--file", journal] * copies
     result = main.main(["reconcile", "schenectady schmectady", *files])
     assert result is None
     assert capsys.readouterr().out == (

@@ -27,8 +27,8 @@ def test_file_problem(mock_print, mock_open):
 class FileParsingOnInit(Redirector):
     def test_parsed_file_unchanged_via_print(self):
         """file output after parsing should be identical to input"""
-        expected = FT.read_file(FT.testfile)
-        lfile = LedgerFile(FT.testfile)
+        expected = FT.read_file(FT.round_trip_file)
+        lfile = LedgerFile(FT.round_trip_file)
         lfile.print_file()
         self.redirect.seek(0)
         assert self.redirect.read() == expected
@@ -37,7 +37,7 @@ class FileParsingOnInit(Redirector):
 
 def test_parsed_file_unchanged_via_write():
     """file output after parsing should be identical to input"""
-    expected = FT.read_file(FT.testfile)
+    expected = FT.read_file(FT.round_trip_file)
     with FT.temp_file(expected) as templedgerfile:
         lfile = LedgerFile(templedgerfile)
         lfile.write_file()
@@ -136,7 +136,7 @@ def test_later_non_transaction_date():
 
 def test_already_sorted_file_unchanged():
     """file output after sorting is identical to sorted input"""
-    expected = FT.read_file(FT.sortedfile)
+    expected = FT.read_file(FT.round_trip_file)
     with FT.temp_file(expected) as templedgerfile:
         lfile = LedgerFile(templedgerfile)
         lfile.sort()
@@ -146,16 +146,64 @@ def test_already_sorted_file_unchanged():
     assert actual == expected
 
 
-def test_sorting():
-    expected = FT.read_file(FT.alpha_sortedfile)
-    unsorted = FT.read_file(FT.alpha_unsortedfile)
-    with FT.temp_file(unsorted) as templedgerfile:
-        lfile = LedgerFile(templedgerfile)
-        lfile.sort()
-        lfile.write_file()
-        actual = FT.read_file(templedgerfile)
+def test_sorting(ledger_file):
+    """Leading non-transactions stay put; same-date transactions keep their order."""
+    journal = ledger_file("""\
+        ; * * * * * * * * * * * * * * * * * * * *
+        ; *           ledger: sorting           *
+        ; * * * * * * * * * * * * * * * * * * * *
 
-    assert actual == expected
+        account equity
+        account equity: opening balances
+
+        2013/03/30 (1500) flubbery
+            expenses: misc: shrubberies
+            expenses: misc: tools                   $5.12
+            assets: cash                            $-18.16
+
+        2013/03/25 abc store
+            expenses: leisure: games
+            liabilities: credit card                $-11.21
+
+        2013/01/01 opening balance
+            assets: cash                            $50
+            equity: opening balances
+
+        2013/01/01 opening balance
+            liabilities: credit card                $-75
+            equity: opening balances
+
+        """)
+    lfile = LedgerFile(journal)
+    lfile.sort()
+    lfile.write_file()
+
+    assert FT.read_file(journal) == dedent("""\
+        ; * * * * * * * * * * * * * * * * * * * *
+        ; *           ledger: sorting           *
+        ; * * * * * * * * * * * * * * * * * * * *
+
+        account equity
+        account equity: opening balances
+
+        2013/01/01 opening balance
+            assets: cash                            $50
+            equity: opening balances
+
+        2013/01/01 opening balance
+            liabilities: credit card                $-75
+            equity: opening balances
+
+        2013/03/25 abc store
+            expenses: leisure: games
+            liabilities: credit card                $-11.21
+
+        2013/03/30 (1500) flubbery
+            expenses: misc: shrubberies
+            expenses: misc: tools                   $5.12
+            assets: cash                            $-18.16
+
+        """)
 
 
 def test_sorting_by_date_and_thing_number():
@@ -178,19 +226,34 @@ def test_sorting_by_date_and_thing_number():
         assert thing.payee == expected
 
 
-def test_reconciler_multiple_matches_across_transactions():
+def test_reconciler_multiple_matches_across_transactions(ledger_file):
     # individual checking transactions ok, but multiple across file
+    journal = ledger_file("""\
+        2016/10/22 payee
+            e: category
+            a: checking down                        $-10
+
+        2016/10/22 blah
+            e: blah
+            a: checking up                          $-25
+        """)
     with pytest.raises(LdgReconcilerError) as excinfo:
-        LedgerFile(FT.test_rec_multiple_match, "checking")
+        LedgerFile(journal, "checking")
     expected = (
         "More than one matching account:\n    a: checking down\n    a: checking up"
     )
     assert str(excinfo.value) == expected
 
 
-def test_reconciler_multiple_matches_within_transaction():
+def test_reconciler_multiple_matches_within_transaction(ledger_file):
     # multiple matches within a single transaction
+    journal = ledger_file("""\
+        2016/10/22 aigh
+            e: blarg
+            a: cash in                              $-25
+            a: cash out                             $-25
+        """)
     with pytest.raises(LdgReconcilerError) as excinfo:
-        LedgerFile(FT.test_rec_multiple_match, "cash")
+        LedgerFile(journal, "cash")
     expected = "More than one matching account:\n    a: cash in\n    a: cash out"
     assert str(excinfo.value) == expected

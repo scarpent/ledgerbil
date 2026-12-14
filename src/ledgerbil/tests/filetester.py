@@ -5,14 +5,8 @@ from contextlib import contextmanager
 path = os.path.dirname(__file__)
 testdir = os.path.join(path, "files")
 
-testfile = os.path.join(testdir, "test.ledger")
-sortedfile = os.path.join(testdir, "test-already-sorted.ledger")
-alpha_unsortedfile = os.path.join(testdir, "test-alpha-unsorted.ledger")
-alpha_sortedfile = os.path.join(testdir, "test-alpha-sorted.ledger")
-test_enter_lessthan1 = os.path.join(testdir, "test-schedule-enter-days-lt1.ldg")
-
-test_rec_multiple_match = os.path.join(testdir, "reconcile-multiple-match.ldg")
-test_reconcile = os.path.join(testdir, "reconcile.ledger")
+# a realistic journal: parsing then printing/writing it must reproduce it exactly
+round_trip_file = os.path.join(testdir, "round-trip.ledger")
 
 CACHE_FILE_TEST = os.path.join(testdir, ".ledgerbil_cache_test")
 

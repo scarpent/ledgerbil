@@ -80,7 +80,25 @@ def test_biannual():
 
 
 def test_run_enter_days_less_than_one():
-    schedulefiledata = FT.read_file(FT.test_enter_lessthan1)
+    schedulefiledata = dedent("""\
+        ;; scheduler ; enter 0 days
+
+        2014/03/23 absolute insurance
+            ;; schedule ; biannual
+            e: car: insurance
+            l: credit card                          $-425
+
+        2014/03/23 haircuttery inc
+            ;; schedule ; quarterly
+            e: misc: haircut
+            a: checking up                          $-28
+
+        2014/03/23 lightning energy
+            ;; schedule ; bimonthly
+            e: bills: electricity
+            a: checking up                          $-75
+
+        """)
     with FT.temp_file(schedulefiledata) as temp_schedule_filename:
         with FT.temp_file("") as temp_ledger_file:
             ledgerfile = LedgerFile(temp_ledger_file)

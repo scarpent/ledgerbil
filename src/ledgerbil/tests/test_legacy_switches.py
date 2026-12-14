@@ -7,6 +7,7 @@ this file covers running it, and the checks only it needs.
 """
 
 from pathlib import Path
+from textwrap import dedent
 from unittest import mock
 
 import pytest
@@ -14,8 +15,7 @@ import pytest
 from .. import __main__ as main
 from .. import ledgerbil
 from ..ledgerbilexceptions import ERROR_RETURN_VALUE
-from . import filetester as FT
-from .test_ledgerbil import BAD_SCHEDULE_CONFIG_ERROR
+from .test_ledgerbil import BAD_SCHEDULE_CONFIG_ERROR, SORTED, UNSORTED
 from .test_schedulefile import schedule_testdata
 
 
@@ -23,17 +23,16 @@ def read(path):
     return Path(path).read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("unsorted", [FT.alpha_sortedfile, FT.alpha_unsortedfile])
-def test_file_alone_leaves_it_unchanged(ledger_file, unsorted):
-    journal = ledger_file(read(unsorted))
+def test_file_alone_leaves_it_unchanged(ledger_file):
+    journal = ledger_file(UNSORTED)
     main.main(["--file", journal])
-    assert read(journal) == read(unsorted)
+    assert read(journal) == dedent(UNSORTED)
 
 
 def test_sort(ledger_file):
-    journal = ledger_file(read(FT.alpha_unsortedfile))
+    journal = ledger_file(UNSORTED)
     main.main(["--file", journal, "--sort"])
-    assert read(journal) == read(FT.alpha_sortedfile)
+    assert read(journal) == dedent(SORTED)
 
 
 def test_next_scheduled_date(ledger_file, capsys):
@@ -72,7 +71,7 @@ def test_required_switches(argv, message, sample_settings, capsys):
 
 def test_reconcile_takes_precedence_over_schedule_and_sort(ledger_file):
     schedule = ledger_file(schedule_testdata, "schedule.ldg")
-    journal = ledger_file(read(FT.alpha_unsortedfile))
+    journal = ledger_file(UNSORTED)
     with (
         mock.patch.object(ledgerbil, "matching_account_found", return_value=True),
         mock.patch.object(ledgerbil, "run_reconciler") as run_reconciler,
@@ -81,4 +80,4 @@ def test_reconcile_takes_precedence_over_schedule_and_sort(ledger_file):
         main.main(["-f", journal, "-s", schedule, "-r", "abc", "-S"])
     run_reconciler.assert_called_once()
     run_scheduler.assert_not_called()
-    assert read(journal) == read(FT.alpha_unsortedfile)
+    assert read(journal) == dedent(UNSORTED)

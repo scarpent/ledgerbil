@@ -1,12 +1,12 @@
 # These tests actually run ledger for a bit of integration testing.
 # We'll try to have test_grid.py continue to test 100% of grid.py.
+from pathlib import Path
 from textwrap import dedent
 
 import pytest
 
 from ... import settings_getter
 from ...colorable import Colorable
-from ...tests import filetester as FT
 from .. import grid
 
 pytestmark = pytest.mark.ledger
@@ -16,7 +16,7 @@ LEDGER = "ledger"
 
 class MockSettings:
     LEDGER_COMMAND = (LEDGER,)
-    LEDGER_DIR = FT.testdir
+    LEDGER_DIR = str(Path(__file__).parent / "files")
     LEDGER_FILES = ["grid-end-to-end.ldg"]
     NETWORTH_ACCOUNTS = settings_getter.defaults["NETWORTH_ACCOUNTS"]
     DATE_FORMAT_MONTH = settings_getter.defaults["DATE_FORMAT_MONTH"]
