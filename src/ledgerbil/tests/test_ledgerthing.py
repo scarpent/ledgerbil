@@ -1,10 +1,7 @@
 from datetime import date
-from unittest import TestCase
 
 import pytest
 
-# (ledgerthing noqa'ed: is used in patch but reported as unused)
-from .. import ledgerthing, settings_getter  # noqa: F401
 from ..ledgerbilexceptions import LdgReconcilerError
 from ..ledgerthing import (
     REC_CLEARED,
@@ -15,7 +12,6 @@ from ..ledgerthing import (
     LedgerThing,
     get_ledger_posting,
 )
-from .helpers import Redirector
 
 
 def test_repr():
@@ -86,11 +82,8 @@ def test_transaction_top_line_parsing(test_input, expected):
     assert actual == expected
 
 
-def test_transaction_top_line_with_different_date_format():
-    class MockSettings:
-        DATE_FORMAT = "%Y-%m-%d"
-
-    settings_getter.settings = MockSettings()
+def test_transaction_top_line_with_different_date_format(sample_settings):
+    sample_settings.DATE_FORMAT = "%Y-%m-%d"
     thing = LedgerThing(["2016-10-20 some1"])
     assert thing.thing_date == date(2016, 10, 20)
     assert thing.transaction_code == ""
@@ -156,589 +149,599 @@ def test_get_ledger_posting(test_input, expected):
     assert get_ledger_posting(test_input) == LedgerPosting(*expected)
 
 
-class GetLines(Redirector):
-    def test_get_lines(self):
-        """lines can be entered and retrieved as is"""
-        lines = ("abc\n", "xyz\n")
-        thing = LedgerThing(list(lines))
-        assert tuple(thing.get_lines()) == lines
-
-    def test_get_lines_dates(self):
-        # same date
-        lines = ("2016/10/24 blah", "  e: blurg")
-        thing = LedgerThing(list(lines))
-        assert tuple(thing.get_lines()) == lines
-        # change date
-        thing.thing_date = date(1998, 3, 8)
-        assert thing.get_lines() == ["1998/03/08 blah", "  e: blurg"]
-
-    def test_get_lines_reconciled_status_no_change(self):
-        # uncleared
-        lines = ("2016/10/24 glob", "  e: blurg", "    a: smurg   $-25")
-        thing = LedgerThing(list(lines), reconcile_account="smurg")
-        assert tuple(thing.get_lines()) == lines
-        # pending
-        lines = ("2016/10/24 glob", "  ! e: blurg", "  a: smurg   $-25")
-        thing = LedgerThing(list(lines), reconcile_account="blurg")
-        assert tuple(thing.get_lines()) == lines
-        # cleared
-        lines = ("2016/10/24 glob", "  * e: blurg", "  a: smurg   $-25")
-        thing = LedgerThing(list(lines), reconcile_account="blurg")
-        assert tuple(thing.get_lines()) == lines
-
-    def test_get_lines_indent_change(self):
-        # status doesn't change, but indent does due to standard
-        # uncleared
-        lines = (
-            "2016/10/24 glob",
-            "  ; might as well test comment handling, too",
-            "  e: blurg",
-            "  a: smurg   $-25",
-        )
-        thing = LedgerThing(list(lines), reconcile_account="smurg")
-        expected = (
-            "2016/10/24 glob",
-            "  ; might as well test comment handling, too",
-            "  e: blurg",
-            "    a: smurg   $-25",
-        )
-        assert tuple(thing.get_lines()) == expected
-        # pending
-        lines = ("2016/10/24 glob", " !e: blurg", "  a: smurg   $-25")
-        thing = LedgerThing(list(lines), "blurg")
-        expected = ("2016/10/24 glob", "  ! e: blurg", "  a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-        # cleared
-        lines = ("2016/10/24 glob", " *e: blurg", "  a: smurg   $-25")
-        thing = LedgerThing(list(lines), "blurg")
-        expected = ("2016/10/24 glob", "  * e: blurg", "  a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-
-    def test_get_lines_status_changes(self):
-        # uncleared -> pending
-        lines = ("2016/10/24 abc", "  e: xyz", "     a: smurg   $-25")
-        thing = LedgerThing(list(lines), reconcile_account="smurg")
-        thing.rec_status = REC_PENDING
-        expected = ("2016/10/24 abc", "  e: xyz", "  ! a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-        # pending -> cleared
-        thing.rec_status = REC_CLEARED
-        expected = ("2016/10/24 abc", "  e: xyz", "  * a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-        # cleared -> uncleared
-        thing.rec_status = REC_UNCLEARED
-        expected = ("2016/10/24 abc", "  e: xyz", "    a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-
-    def test_get_lines_status_change_multiple_lines(self):
-        lines = (
-            "2016/10/24 glob",
-            "  ; might as well test comment handling, too",
-            "                 e: blurg   $50",
-            " a: smurg",
-            "    a: smurg   $-25",
-        )
-        thing = LedgerThing(list(lines), reconcile_account="smurg")
-        thing.rec_status = REC_PENDING
-        expected = (
-            "2016/10/24 glob",
-            "  ; might as well test comment handling, too",
-            "                 e: blurg   $50",
-            "  ! a: smurg",
-            "  ! a: smurg   $-25",
-        )
-        assert tuple(thing.get_lines()) == expected
-        assert self.redirect.getvalue().rstrip() == ""
-
-    def test_get_lines_reconcile_account_is_regex(self):
-        # uncleared -> pending
-        lines = ("2016/10/24 abc", "  e: xyz", "     a: smurg   $-25")
-        thing = LedgerThing(list(lines), reconcile_account="sm.[a-z]g")
-        thing.rec_status = REC_PENDING
-        expected = ("2016/10/24 abc", "  e: xyz", "  ! a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-        thing.rec_status = REC_CLEARED
-        expected = ("2016/10/24 abc", "  e: xyz", "  * a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
-        thing.rec_status = REC_UNCLEARED
-        expected = ("2016/10/24 abc", "  e: xyz", "    a: smurg   $-25")
-        assert tuple(thing.get_lines()) == expected
+def test_get_lines():
+    """lines can be entered and retrieved as is"""
+    lines = ("abc\n", "xyz\n")
+    thing = LedgerThing(list(lines))
+    assert tuple(thing.get_lines()) == lines
 
 
-class IsNewThing(TestCase):
-    def test_is_new_thing(self):
-        assert LedgerThing.is_new_thing("2013/04/15 ab store")
-
-    def test_is_not_thing(self):
-        assert not LedgerThing.is_new_thing("")
-
-
-class IsTransactionStart(TestCase):
-    def test_valid_transaction_start(self):
-        """date recognized as the start of a transaction"""
-        assert LedgerThing.is_transaction_start("2013/04/14 abc store")
-
-    def test_valid_transaction_start_with_tabs(self):
-        """date recognized as the start of a transaction"""
-        assert LedgerThing.is_transaction_start("2013/04/14\t\tabc store")
-
-    def test_leading_white_space(self):
-        """leading whitespace should return false"""
-        assert not LedgerThing.is_transaction_start("    2013/04/14 abc store")
-
-    def test_date_only(self):
-        assert LedgerThing.is_transaction_start("2013/04/14 ")
-        assert LedgerThing.is_transaction_start("2013/04/14")
-
-    def test_empty_line(self):
-        assert not LedgerThing.is_transaction_start("")
-
-    def test_newline(self):
-        line = "\n"
-        assert not LedgerThing.is_transaction_start(line)
-
-    def test_whitespace(self):
-        assert not LedgerThing.is_transaction_start("            \t    ")
-
-    def test_invalid_date(self):
-        assert not LedgerThing.is_transaction_start("2013/02/30 abc store")
-
-    def test_invalid_date_formats(self):
-        assert not LedgerThing.is_transaction_start("2013/5/12 abc store")
-        assert not LedgerThing.is_transaction_start("2013/06/1 abc store")
-
-    def test_transaction_code(self):
-        assert LedgerThing.is_transaction_start("2016/10/20 (123) store")
-        assert LedgerThing.is_transaction_start("2016/10/20 (abc)store")
-        assert LedgerThing.is_transaction_start("2016/10/20 (123)")
-        assert LedgerThing.is_transaction_start("2016/10/20 (123)   ; xyz")
-        assert LedgerThing.is_transaction_start("2016/10/20 (123)  ; xyz  ; a")
-        assert not LedgerThing.is_transaction_start("2016/10/20(123)")
-        assert not LedgerThing.is_transaction_start("2016/10/20someone")
+def test_get_lines_dates():
+    # same date
+    lines = ("2016/10/24 blah", "  e: blurg")
+    thing = LedgerThing(list(lines))
+    assert tuple(thing.get_lines()) == lines
+    # change date
+    thing.thing_date = date(1998, 3, 8)
+    assert thing.get_lines() == ["1998/03/08 blah", "  e: blurg"]
 
 
-class ReconcilerParsing(Redirector):
-    def verify_reconcile_vars(
-        self,
-        lines,
-        account="not given GyibM3nob1kwJ",
-        expected_match=None,
-        expected_amount=0.0,
-        expected_status=None,
-    ):
+def test_get_lines_reconciled_status_no_change():
+    # uncleared
+    lines = ("2016/10/24 glob", "  e: blurg", "    a: smurg   $-25")
+    thing = LedgerThing(list(lines), reconcile_account="smurg")
+    assert tuple(thing.get_lines()) == lines
+    # pending
+    lines = ("2016/10/24 glob", "  ! e: blurg", "  a: smurg   $-25")
+    thing = LedgerThing(list(lines), reconcile_account="blurg")
+    assert tuple(thing.get_lines()) == lines
+    # cleared
+    lines = ("2016/10/24 glob", "  * e: blurg", "  a: smurg   $-25")
+    thing = LedgerThing(list(lines), reconcile_account="blurg")
+    assert tuple(thing.get_lines()) == lines
 
-        if account == "not given GyibM3nob1kwJ":
-            t = LedgerThing(lines)
-            account = None
-        else:
-            t = LedgerThing(lines, account)
 
-        if account is None:
-            assert t.rec_account is None
-        else:
-            assert t.rec_account == account
+def test_get_lines_indent_change():
+    # status doesn't change, but indent does due to standard
+    # uncleared
+    lines = (
+        "2016/10/24 glob",
+        "  ; might as well test comment handling, too",
+        "  e: blurg",
+        "  a: smurg   $-25",
+    )
+    thing = LedgerThing(list(lines), reconcile_account="smurg")
+    expected = (
+        "2016/10/24 glob",
+        "  ; might as well test comment handling, too",
+        "  e: blurg",
+        "    a: smurg   $-25",
+    )
+    assert tuple(thing.get_lines()) == expected
+    # pending
+    lines = ("2016/10/24 glob", " !e: blurg", "  a: smurg   $-25")
+    thing = LedgerThing(list(lines), "blurg")
+    expected = ("2016/10/24 glob", "  ! e: blurg", "  a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
+    # cleared
+    lines = ("2016/10/24 glob", " *e: blurg", "  a: smurg   $-25")
+    thing = LedgerThing(list(lines), "blurg")
+    expected = ("2016/10/24 glob", "  * e: blurg", "  a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
 
-        assert t.rec_account_matched == expected_match
-        assert t.rec_amount == expected_amount
-        assert t.rec_status == expected_status
 
-    def test_reconcile_not_a_transaction(self):
-        # not reconciling
-        self.verify_reconcile_vars(["; some comment"])
-        self.verify_reconcile_vars(["; some comment"], None)
-        # reconciling
-        self.verify_reconcile_vars(["; some comment"], "checking")
+def test_get_lines_status_changes():
+    # uncleared -> pending
+    lines = ("2016/10/24 abc", "  e: xyz", "     a: smurg   $-25")
+    thing = LedgerThing(list(lines), reconcile_account="smurg")
+    thing.rec_status = REC_PENDING
+    expected = ("2016/10/24 abc", "  e: xyz", "  ! a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
+    # pending -> cleared
+    thing.rec_status = REC_CLEARED
+    expected = ("2016/10/24 abc", "  e: xyz", "  * a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
+    # cleared -> uncleared
+    thing.rec_status = REC_UNCLEARED
+    expected = ("2016/10/24 abc", "  e: xyz", "    a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
 
-    def test_one_line_transaction(self):
-        # appears to be valid in ledger but not really a transaction
-        self.verify_reconcile_vars(["2016/10/23 blah"])
-        # this one doesn't do that much but does exercise "no lines"
-        # check at top of parse_transaction_lines, which shouldn't
-        # happen with valid data
-        self.verify_reconcile_vars(["2016/10/23 blah"], "checking")
 
-    def test_simple_transactions(self):
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    e: blurg      $25", "    a: checking   $-25"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-        )
-        self.verify_reconcile_vars(
+def test_get_lines_status_change_multiple_lines(capsys):
+    lines = (
+        "2016/10/24 glob",
+        "  ; might as well test comment handling, too",
+        "                 e: blurg   $50",
+        " a: smurg",
+        "    a: smurg   $-25",
+    )
+    thing = LedgerThing(list(lines), reconcile_account="smurg")
+    thing.rec_status = REC_PENDING
+    expected = (
+        "2016/10/24 glob",
+        "  ; might as well test comment handling, too",
+        "                 e: blurg   $50",
+        "  ! a: smurg",
+        "  ! a: smurg   $-25",
+    )
+    assert tuple(thing.get_lines()) == expected
+    assert capsys.readouterr().out.rstrip() == ""
+
+
+def test_get_lines_reconcile_account_is_regex():
+    # uncleared -> pending
+    lines = ("2016/10/24 abc", "  e: xyz", "     a: smurg   $-25")
+    thing = LedgerThing(list(lines), reconcile_account="sm.[a-z]g")
+    thing.rec_status = REC_PENDING
+    expected = ("2016/10/24 abc", "  e: xyz", "  ! a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
+    thing.rec_status = REC_CLEARED
+    expected = ("2016/10/24 abc", "  e: xyz", "  * a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
+    thing.rec_status = REC_UNCLEARED
+    expected = ("2016/10/24 abc", "  e: xyz", "    a: smurg   $-25")
+    assert tuple(thing.get_lines()) == expected
+
+
+@pytest.mark.parametrize("line, expected", [("2013/04/15 ab store", True), ("", False)])
+def test_is_new_thing(line, expected):
+    assert LedgerThing.is_new_thing(line) is expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "2013/04/14 abc store",
+        "2013/04/14\t\tabc store",
+        "2013/04/14 ",
+        "2013/04/14",
+        "2016/10/20 (123) store",
+        "2016/10/20 (abc)store",
+        "2016/10/20 (123)",
+        "2016/10/20 (123)   ; xyz",
+        "2016/10/20 (123)  ; xyz  ; a",
+    ],
+)
+def test_is_transaction_start(line):
+    assert LedgerThing.is_transaction_start(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "    2013/04/14 abc store",  # leading whitespace
+        "",
+        "\n",
+        "            \t    ",
+        "2013/02/30 abc store",  # invalid date
+        "2013/5/12 abc store",  # invalid date formats
+        "2013/06/1 abc store",
+        "2016/10/20(123)",
+        "2016/10/20someone",
+    ],
+)
+def test_is_not_transaction_start(line):
+    assert not LedgerThing.is_transaction_start(line)
+
+
+def verify_reconcile_vars(
+    lines,
+    account="not given GyibM3nob1kwJ",
+    expected_match=None,
+    expected_amount=0.0,
+    expected_status=None,
+):
+
+    if account == "not given GyibM3nob1kwJ":
+        t = LedgerThing(lines)
+        account = None
+    else:
+        t = LedgerThing(lines, account)
+
+    if account is None:
+        assert t.rec_account is None
+    else:
+        assert t.rec_account == account
+
+    assert t.rec_account_matched == expected_match
+    assert t.rec_amount == expected_amount
+    assert t.rec_status == expected_status
+
+
+def test_reconcile_not_a_transaction():
+    # not reconciling
+    verify_reconcile_vars(["; some comment"])
+    verify_reconcile_vars(["; some comment"], None)
+    # reconciling
+    verify_reconcile_vars(["; some comment"], "checking")
+
+
+def test_one_line_transaction():
+    # appears to be valid in ledger but not really a transaction
+    verify_reconcile_vars(["2016/10/23 blah"])
+    # this one doesn't do that much but does exercise "no lines"
+    # check at top of parse_transaction_lines, which shouldn't
+    # happen with valid data
+    verify_reconcile_vars(["2016/10/23 blah"], "checking")
+
+
+def test_simple_transactions():
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    e: blurg      $25", "    a: checking   $-25"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+    )
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    i: zerg       $-50",
+            "    a: checking   $50  ; this one has a comment",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=50,
+    )
+    # not a matching account
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    i: zerg       $-50",
+            "    a: checking   $50  ; this one has a comment",
+        ],
+        account="credit card",
+    )
+
+
+def test_simple_transactions_with_math():
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    e: blurg      $25", "    a: checking"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+    )
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    i: zerg       $-50",
+            "    a: checking          ; this one has a comment",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=50,
+    )
+    # Matched account with elided amount first
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    a: checking", "    e: blurg      $25"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+    )
+    # Matched account with elided amount in middle of others
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      $25",
+            "    a: checking",
+            "    e: blurg      $25",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-50,
+    )
+
+
+def test_two_spaces_ends_account():
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    i: blah",
+            "    a: check checking  $25",
+            "    a: check checking  $25",
+        ],
+        account="check",
+        expected_match="a: check checking",
+        expected_amount=50,
+    )
+
+
+def test_one_space_does_not_end_account():
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        LedgerThing(
             [
                 "2016/10/23 blah",
-                "    i: zerg       $-50",
-                "    a: checking   $50  ; this one has a comment",
+                "    a: checking up $20",
+                "    a: checking up  $20",
             ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=50,
+            "checking",
         )
-        # not a matching account
-        self.verify_reconcile_vars(
+    expected = (
+        "More than one matching account:\n    a: checking up\n    a: checking up $20"
+    )
+    assert str(excinfo.value) == expected
+
+
+def test_comma_in_amount():
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    e: blurg      $1000", "    a: checking   $-1,000"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-1000,
+    )
+
+
+def test_comments_and_empty_lines_and_non_matching():
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    ; comment line",
+            "    e: blurg      $25",
+            "    a: checking   $-25",
+            "",
+            "; these are",
+            "#   all comments",
+            "%     when at",
+            "|       the beginning",
+            "*         of a line",
+            "",
+            "account assets: checking up",
+        ],
+        account="a: checking",
+        expected_match="a: checking",
+        expected_amount=-25,
+    )
+
+
+def test_status():
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    e: blurg      $25", "  ! a: checking   $-25"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+        expected_status=REC_PENDING,
+    )
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    e: blurg      $25", "  * a: checking   $-25"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+        expected_status=REC_CLEARED,
+    )
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      $25",
+            "  ! a: checking   $-25        ; with comment",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+        expected_status=REC_PENDING,
+    )
+
+
+def test_status_with_math():
+
+    verify_reconcile_vars(
+        ["2016/10/23 blah", "    e: blurg      $25", "  ! a: checking"],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-25,
+        expected_status=REC_PENDING,
+    )
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    i: zerg       $-50",
+            "  * a: checking          ; this one has a comment",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=50,
+        expected_status=REC_CLEARED,
+    )
+
+
+def test_multiple_statuses_raises_exception(capsys):
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        LedgerThing(
             [
                 "2016/10/23 blah",
-                "    i: zerg       $-50",
-                "    a: checking   $50  ; this one has a comment",
+                "    i: zerg            $-40",
+                "  * a: checking up     $20      ; has comment",
+                "  ! a: checking up     $20",
             ],
-            account="credit card",
+            "checking",
         )
-
-    def test_simple_transactions_with_math(self):
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    e: blurg      $25", "    a: checking"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-        )
-        self.verify_reconcile_vars(
+    expected = "Unhandled multiple statuses: 2016/10/23 blah"
+    assert str(excinfo.value) == expected
+    assert capsys.readouterr().out.rstrip() == ""
+    capsys.readouterr()
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        LedgerThing(
             [
                 "2016/10/23 blah",
-                "    i: zerg       $-50",
-                "    a: checking          ; this one has a comment",
+                "    i: zerg            $-40",
+                "    a: checking up     $20      ; has comment",
+                "  ! a: checking up     $20",
             ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=50,
+            "checking",
         )
-        # Matched account with elided amount first
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    a: checking", "    e: blurg      $25"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-        )
-        # Matched account with elided amount in middle of others
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      $25",
-                "    a: checking",
-                "    e: blurg      $25",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-50,
-        )
+    expected = "Unhandled multiple statuses: 2016/10/23 blah"
+    assert str(excinfo.value) == expected
 
-    def test_two_spaces_ends_account(self):
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    i: blah",
-                "    a: check checking  $25",
-                "    a: check checking  $25",
-            ],
-            account="check",
-            expected_match="a: check checking",
-            expected_amount=50,
-        )
 
-    def test_one_space_does_not_end_account(self):
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            LedgerThing(
-                [
-                    "2016/10/23 blah",
-                    "    a: checking up $20",
-                    "    a: checking up  $20",
-                ],
-                "checking",
-            )
-        expected = (
-            "More than one matching account:\n"
-            "    a: checking up\n    a: checking up $20"
-        )
-        assert str(excinfo.value) == expected
-
-    def test_comma_in_amount(self):
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    e: blurg      $1000", "    a: checking   $-1,000"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-1000,
-        )
-
-    def test_comments_and_empty_lines_and_non_matching(self):
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    ; comment line",
-                "    e: blurg      $25",
-                "    a: checking   $-25",
-                "",
-                "; these are",
-                "#   all comments",
-                "%     when at",
-                "|       the beginning",
-                "*         of a line",
-                "",
-                "account assets: checking up",
-            ],
-            account="a: checking",
-            expected_match="a: checking",
-            expected_amount=-25,
-        )
-
-    def test_status(self):
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    e: blurg      $25", "  ! a: checking   $-25"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-            expected_status=REC_PENDING,
-        )
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    e: blurg      $25", "  * a: checking   $-25"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-            expected_status=REC_CLEARED,
-        )
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      $25",
-                "  ! a: checking   $-25        ; with comment",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-            expected_status=REC_PENDING,
-        )
-
-    def test_status_with_math(self):
-
-        self.verify_reconcile_vars(
-            ["2016/10/23 blah", "    e: blurg      $25", "  ! a: checking"],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-25,
-            expected_status=REC_PENDING,
-        )
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    i: zerg       $-50",
-                "  * a: checking          ; this one has a comment",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=50,
-            expected_status=REC_CLEARED,
-        )
-
-    def test_multiple_statuses_raises_exception(self):
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            LedgerThing(
-                [
-                    "2016/10/23 blah",
-                    "    i: zerg            $-40",
-                    "  * a: checking up     $20      ; has comment",
-                    "  ! a: checking up     $20",
-                ],
-                "checking",
-            )
-        expected = "Unhandled multiple statuses: 2016/10/23 blah"
-        assert str(excinfo.value) == expected
-        assert self.redirect.getvalue().rstrip() == ""
-        self.reset_redirect()
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            LedgerThing(
-                [
-                    "2016/10/23 blah",
-                    "    i: zerg            $-40",
-                    "    a: checking up     $20      ; has comment",
-                    "  ! a: checking up     $20",
-                ],
-                "checking",
-            )
-        expected = "Unhandled multiple statuses: 2016/10/23 blah"
-        assert str(excinfo.value) == expected
-
-    def test_multiple_matches_raises_exception(self):
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            LedgerThing(
-                [
-                    "2016/10/23 blah",
-                    "    i: zerg            $-50",
-                    "    a: checking up     $20      ; has comment",
-                    "    a: checking down   $20",
-                    "    a: checking out    $10",
-                ],
-                "checking",
-            )
-        expected = (
-            "More than one matching account:\n    a: checking down\n    a: checking up"
-        )
-        assert str(excinfo.value) == expected
-        self.reset_redirect()
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            LedgerThing(
-                [
-                    "2016/10/23 blah",
-                    "    i: zerg            $-50",
-                    "    a: checking up     $20      ; has comment",
-                    "    a: checking down   $20",
-                ],
-                "checking",
-            )
-        assert str(excinfo.value) == expected
-
-    def test_multiple_matches_and_statuses_raises_exception(self):
-        with pytest.raises(LdgReconcilerError) as excinfo:
-            LedgerThing(
-                [
-                    "2016/10/23 blah",
-                    "    i: zerg            $-50",
-                    "  * a: checking up     $20      ; has comment",
-                    "  ! a: checking down   $20",
-                    "    a: checking out    $10",
-                ],
-                "checking",
-            )
-        expected = (
-            "More than one matching account:\n    a: checking down\n    a: checking up"
-        )
-        assert str(excinfo.value) == expected
-
-    def test_regex_for_account_match(self):
-        thing = LedgerThing(
+def test_multiple_matches_raises_exception(capsys):
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        LedgerThing(
             [
                 "2016/10/23 blah",
                 "    i: zerg            $-50",
                 "    a: checking up     $20      ; has comment",
-                "    a: checking        $20",
+                "    a: checking down   $20",
                 "    a: checking out    $10",
-            ],
-            "checking$",
-        )
-        assert thing.rec_account_matched == "a: checking"
-        assert thing.rec_amount == 20
-
-    def test_multiple_lines_for_same_account(self):
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      $35",
-                "    a: checking",
-                "    a: checking   $-25",
-            ],
-            account="a: checking",
-            expected_match="a: checking",
-            expected_amount=-35,
-        )
-        assert self.redirect.getvalue().rstrip() == ""
-        # matching statuses should be okay
-        self.reset_redirect()
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      $35",
-                "  ! a: checking",
-                "  ! a: checking   $-25",
-            ],
-            account="a: checking",
-            expected_match="a: checking",
-            expected_amount=-35,
-            expected_status=REC_PENDING,
-        )
-        assert self.redirect.getvalue().rstrip() == ""
-
-    def test_more_transactions_and_math(self):
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      ($25 * 1.07275)",
-                "    e: glerb      $15.67",
-                "    a: checking                       ; todo",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-42.48875,
-        )
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      ( $25*1.07275 )   ; comment",
-                "    e: glerb      ($15 * (1 + 8))",
-                "    a: checking                       ; todo",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-161.81875,
-        )
-        self.verify_reconcile_vars(
-            [
-                "2016/10/23 blahgage",
-                "    e: interest      $50",
-                "    l: mortgage r4   ($79.99 + $50)",
-                "    a: checking",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=-179.99,
-        )
-
-    def test_share_multiplication_with_math(self):
-        self.verify_reconcile_vars(
-            [
-                "2018/06/07 money",
-                "    a: investment: blerg      -10.5 xyz @ $1.25",
-                "    a: investment: cash",
-            ],
-            account="cash",
-            expected_match="a: investment: cash",
-            expected_amount=13.125,
-        )
-        self.verify_reconcile_vars(
-            [
-                "2018/06/07 money",
-                "    a: investment: blerg      1,000 xyz @ $1.25",
-                "    a: investment: cash",
-            ],
-            account="cash",
-            expected_match="a: investment: cash",
-            expected_amount=-1250,
-        )
-
-    def test_entry_comments(self):
-        self.verify_reconcile_vars(
-            [
-                "2016/11/24 blah",
-                "    i: blurg",
-                "    a: checking  $10  ; comment",
-                "    a: checking  $10 ; comment",
-                "    a: checking  $10; comment",
-                "    a: checking  ($5 * 2)  ; comment",
-                "    a: checking  ($5 * 2) ; comment",
-                "    a: checking  ($5 * 2); comment",
-            ],
-            account="check",
-            expected_match="a: checking",
-            expected_amount=60,
-        )
-
-    def test_statuses(self):
-        thing = LedgerThing(
-            [
-                "2016/10/23 blah",
-                "    e: blurg      $10",
-                "    e: glerb      $10",
-                "    a: checking",
             ],
             "checking",
         )
-        assert not thing.is_pending()
-        assert not thing.is_cleared()
-        thing.set_pending()
-        assert thing.is_pending()
-        assert not thing.is_cleared()
-        thing.set_cleared()
-        assert not thing.is_pending()
-        assert thing.is_cleared()
-        thing.set_uncleared()
-        assert not thing.is_pending()
-        assert not thing.is_cleared()
+    expected = (
+        "More than one matching account:\n    a: checking down\n    a: checking up"
+    )
+    assert str(excinfo.value) == expected
+    capsys.readouterr()
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        LedgerThing(
+            [
+                "2016/10/23 blah",
+                "    i: zerg            $-50",
+                "    a: checking up     $20      ; has comment",
+                "    a: checking down   $20",
+            ],
+            "checking",
+        )
+    assert str(excinfo.value) == expected
+
+
+def test_multiple_matches_and_statuses_raises_exception():
+    with pytest.raises(LdgReconcilerError) as excinfo:
+        LedgerThing(
+            [
+                "2016/10/23 blah",
+                "    i: zerg            $-50",
+                "  * a: checking up     $20      ; has comment",
+                "  ! a: checking down   $20",
+                "    a: checking out    $10",
+            ],
+            "checking",
+        )
+    expected = (
+        "More than one matching account:\n    a: checking down\n    a: checking up"
+    )
+    assert str(excinfo.value) == expected
+
+
+def test_regex_for_account_match():
+    thing = LedgerThing(
+        [
+            "2016/10/23 blah",
+            "    i: zerg            $-50",
+            "    a: checking up     $20      ; has comment",
+            "    a: checking        $20",
+            "    a: checking out    $10",
+        ],
+        "checking$",
+    )
+    assert thing.rec_account_matched == "a: checking"
+    assert thing.rec_amount == 20
+
+
+def test_multiple_lines_for_same_account(capsys):
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      $35",
+            "    a: checking",
+            "    a: checking   $-25",
+        ],
+        account="a: checking",
+        expected_match="a: checking",
+        expected_amount=-35,
+    )
+    assert capsys.readouterr().out.rstrip() == ""
+    # matching statuses should be okay
+    capsys.readouterr()
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      $35",
+            "  ! a: checking",
+            "  ! a: checking   $-25",
+        ],
+        account="a: checking",
+        expected_match="a: checking",
+        expected_amount=-35,
+        expected_status=REC_PENDING,
+    )
+    assert capsys.readouterr().out.rstrip() == ""
+
+
+def test_more_transactions_and_math():
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      ($25 * 1.07275)",
+            "    e: glerb      $15.67",
+            "    a: checking                       ; todo",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-42.48875,
+    )
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      ( $25*1.07275 )   ; comment",
+            "    e: glerb      ($15 * (1 + 8))",
+            "    a: checking                       ; todo",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-161.81875,
+    )
+    verify_reconcile_vars(
+        [
+            "2016/10/23 blahgage",
+            "    e: interest      $50",
+            "    l: mortgage r4   ($79.99 + $50)",
+            "    a: checking",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=-179.99,
+    )
+
+
+def test_share_multiplication_with_math():
+    verify_reconcile_vars(
+        [
+            "2018/06/07 money",
+            "    a: investment: blerg      -10.5 xyz @ $1.25",
+            "    a: investment: cash",
+        ],
+        account="cash",
+        expected_match="a: investment: cash",
+        expected_amount=13.125,
+    )
+    verify_reconcile_vars(
+        [
+            "2018/06/07 money",
+            "    a: investment: blerg      1,000 xyz @ $1.25",
+            "    a: investment: cash",
+        ],
+        account="cash",
+        expected_match="a: investment: cash",
+        expected_amount=-1250,
+    )
+
+
+def test_entry_comments():
+    verify_reconcile_vars(
+        [
+            "2016/11/24 blah",
+            "    i: blurg",
+            "    a: checking  $10  ; comment",
+            "    a: checking  $10 ; comment",
+            "    a: checking  $10; comment",
+            "    a: checking  ($5 * 2)  ; comment",
+            "    a: checking  ($5 * 2) ; comment",
+            "    a: checking  ($5 * 2); comment",
+        ],
+        account="check",
+        expected_match="a: checking",
+        expected_amount=60,
+    )
+
+
+def test_statuses():
+    thing = LedgerThing(
+        [
+            "2016/10/23 blah",
+            "    e: blurg      $10",
+            "    e: glerb      $10",
+            "    a: checking",
+        ],
+        "checking",
+    )
+    assert not thing.is_pending()
+    assert not thing.is_cleared()
+    thing.set_pending()
+    assert thing.is_pending()
+    assert not thing.is_cleared()
+    thing.set_cleared()
+    assert not thing.is_pending()
+    assert thing.is_cleared()
+    thing.set_uncleared()
+    assert not thing.is_pending()
+    assert not thing.is_cleared()
 
 
 def test_mixed_shares_and_non_shares_raises_exception():
