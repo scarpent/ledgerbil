@@ -39,7 +39,7 @@ def test_main_no_args(mock_ledger_output, mock_ledger_cmd, mock_print):
     mock_print.assert_not_called()
 
 
-@pytest.mark.parametrize("test_input, expected", [(["--command"], True), ([], False)])
-def test_args_command(test_input, expected):
-    args, _ = passthrough.get_args(test_input)
+@pytest.mark.parametrize("argv, expected", [(["--command"], True), ([], False)])
+def test_command_option(parse_cli, argv, expected):
+    args, _ = parse_cli("pass", *argv)
     assert args.command is expected

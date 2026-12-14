@@ -379,35 +379,28 @@ def test_main_no_params(mock_get_investment_report, mock_get_args):
     assert mock_get_investment_report.called
 
 
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [
-        (["-a", "blah or blarg"], "blah or blarg"),
-        (["--accounts", "fu or bar"], "fu or bar"),
-        ([], "abc or cba"),  # default in MockSettings
-    ],
-)
-def test_args_accounts(test_input, expected):
-    args = investments.get_args(test_input)
-    assert args.accounts == expected
+# accounts and end default to settings (MockSettings here)
+INVESTMENTS_DEFAULTS = {"accounts": "abc or cba", "end": "xyz", "command": False}
+
+
+INVESTMENTS_OPTIONS = [
+    ([], {}),
+    (["-a", "blah or blarg"], {"accounts": "blah or blarg"}),
+    (["--accounts", "fu or bar"], {"accounts": "fu or bar"}),
+    (["-e", "yesterday"], {"end": "yesterday"}),
+    (["--end", "2017/10/05"], {"end": "2017/10/05"}),
+    (["-c"], {"command": True}),
+    (["--command"], {"command": True}),
+]
 
 
 @pytest.mark.parametrize(
-    "test_input, expected",
-    [
-        (["-e", "yesterday"], "yesterday"),
-        (["--end", "2017/10/05"], "2017/10/05"),
-        ([], "xyz"),  # default in MockSettings
-    ],
+    "argv, changes",
+    INVESTMENTS_OPTIONS,
+    ids=[" ".join(argv) or "defaults" for argv, _ in INVESTMENTS_OPTIONS],
 )
-def test_args_end_date(test_input, expected):
-    args = investments.get_args(test_input)
-    assert args.end == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [(["-c"], True), (["--command"], True), ([], False)]
-)
-def test_args_command(test_input, expected):
-    args = investments.get_args(test_input)
-    assert args.command is expected
+def test_options(parse_cli, argv, changes):
+    args, _ = parse_cli("inv", *argv)
+    assert {name: getattr(args, name) for name in INVESTMENTS_DEFAULTS} == (
+        INVESTMENTS_DEFAULTS | changes
+    )

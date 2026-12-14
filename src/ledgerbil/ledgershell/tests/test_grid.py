@@ -1169,144 +1169,82 @@ def test_main_csv_no_color(mock_get_grid_report, mock_print, mock_colorable):
     mock_print.assert_called_once_with("bananas!", end="")
 
 
-@pytest.mark.parametrize(
-    "test_input, expected", [(["-y"], True), (["--year"], True), ([], True)]
-)
-def test_args_year(test_input, expected):
-    args, ledger_args = grid.get_args(test_input)
-    assert args.year is expected
-    assert ledger_args == ()
+GRID_DEFAULTS = {
+    "year": True,
+    "month": False,
+    "begin": None,
+    "end": None,
+    "period": None,
+    "current": False,
+    "depth": 0,
+    "payees": False,
+    "networth": False,
+    "limit_rows": 0,
+    "total_only": False,
+    "sort": "total",
+    "transpose": True,
+    "csv": False,
+    "tab": False,
+    "no_color": False,
+}
+
+
+GRID_OPTIONS = [
+    ([], {}),
+    (["-y"], {}),
+    (["--year"], {}),
+    (["-m"], {"month": True}),
+    (["--month"], {"month": True}),
+    (["-b", "today"], {"begin": "today"}),
+    (["--begin", "2016/01/12"], {"begin": "2016/01/12"}),
+    (["-e", "yesterday"], {"end": "yesterday"}),
+    (["--end", "2017/10/05"], {"end": "2017/10/05"}),
+    (["-p", "yesterday"], {"period": "yesterday"}),
+    (["--period", "2017"], {"period": "2017"}),
+    (["--current"], {"current": True}),
+    (["--depth", "2"], {"depth": 2}),
+    (["--payees"], {"payees": True}),
+    (["--net-worth"], {"networth": True}),
+    (["--limit-rows", "30"], {"limit_rows": 30}),
+    (["-T"], {"total_only": True}),
+    (["--total-only"], {"total_only": True}),
+    (["-s", "2007"], {"sort": "2007"}),
+    (["--sort", "12/2009"], {"sort": "12/2009"}),
+    (["-t"], {"transpose": False}),
+    (["--transpose"], {"transpose": False}),
+    (["--csv"], {"csv": True}),
+    (["--tab"], {"tab": True}),
+    (["--no-color"], {"no_color": True}),
+]
 
 
 @pytest.mark.parametrize(
-    "test_input, expected", [(["-m"], True), (["--month"], True), ([], False)]
+    "argv, changes",
+    GRID_OPTIONS,
+    ids=[" ".join(argv) or "defaults" for argv, _ in GRID_OPTIONS],
 )
-def test_args_month(test_input, expected):
-    args, ledger_args = grid.get_args(test_input)
-    assert args.month is expected
+def test_options(parse_cli, argv, changes):
+    args, ledger_args = parse_cli("grid", *argv)
+    assert {name: getattr(args, name) for name in GRID_DEFAULTS} == (
+        GRID_DEFAULTS | changes
+    )
     assert ledger_args == ()
 
 
-def test_args_year_and_month_are_mutually_exclusive():
+def test_year_and_month_are_mutually_exclusive(parse_cli):
     with pytest.raises(SystemExit) as excinfo:
-        grid.get_args(["--month", "--year"])
-    assert str(excinfo.value) == "2"
+        parse_cli("grid", "--month", "--year")
+    assert excinfo.value.code == 2
 
 
 @pytest.mark.parametrize(
-    "test_input, expected",
-    [(["-b", "today"], "today"), (["--begin", "2016/01/12"], "2016/01/12"), ([], None)],
-)
-def test_args_begin_date(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.begin == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [
-        (["-e", "yesterday"], "yesterday"),
-        (["--end", "2017/10/05"], "2017/10/05"),
-        ([], None),
-    ],
-)
-def test_args_end_date(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.end == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [(["-p", "yesterday"], "yesterday"), (["--period", "2017"], "2017"), ([], None)],
-)
-def test_args_period(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.period == expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--payees"], True), ([], False)])
-def test_args_payees(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.payees is expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--net-worth"], True), ([], False)])
-def test_args_net_worth(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.networth is expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--current"], True), ([], False)])
-def test_args_current(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.current is expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--depth", "2"], 2), ([], 0)])
-def test_args_depth(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.depth == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [(["--limit-rows", "30"], 30), ([], 0)]
-)
-def test_args_limit_rows(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.limit_rows == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [(["-s", "2007"], "2007"), (["--sort", "12/2009"], "12/2009"), ([], "total")],
-)
-def test_args_sort(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.sort == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected",
+    "argv, expected",
     [
         (["-m", "a", "b", "-c"], ("a", "b", "-c")),
         (["a", "b", "-c"], ("a", "b", "-c")),
         ([], ()),
     ],
 )
-def test_ledger_args(test_input, expected):
-    _, ledger_args = grid.get_args(test_input)
+def test_ledger_args(parse_cli, argv, expected):
+    _, ledger_args = parse_cli("grid", *argv)
     assert ledger_args == expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--csv"], True), ([], False)])
-def test_args_csv(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.csv is expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--tab"], True), ([], False)])
-def test_args_tab(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.tab is expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [([], True), (["--transpose"], False), (["-t"], False)]
-)
-def test_args_transpose(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.transpose is expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [(["-T"], True), (["--total-only"], True), ([], False)]
-)
-def test_args_total_only(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.total_only is expected
-
-
-@pytest.mark.parametrize("test_input, expected", [(["--no-color"], True), ([], False)])
-def test_args_no_color(test_input, expected):
-    args, _ = grid.get_args(test_input)
-    assert args.no_color is expected

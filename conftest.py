@@ -35,3 +35,19 @@ def pytest_runtest_setup(item):
     for marker, command in REQUIRED_COMMANDS.items():
         if item.get_closest_marker(marker) and not shutil.which(command):
             pytest.skip(f"{command} not found")
+
+
+@pytest.fixture
+def parse_cli():
+    """Parse argv with ledgerbil's real parser, without running the command.
+
+    Returns (args, extras); extras are what passthrough commands send on
+    to ledger.
+    """
+    from ledgerbil.__main__ import get_parser
+
+    def parse(*argv):
+        args, extras = get_parser().parse_known_args(argv)
+        return args, tuple(extras)
+
+    return parse

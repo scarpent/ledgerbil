@@ -754,69 +754,43 @@ def test_main(mock_print, mock_report):
     mock_print.assert_called_once_with(expected)
 
 
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [
-        (["-a", "401k"], "401k"),
-        (["--accounts", "(a|b|c)$"], "(a|b|c)$"),
-        ([], ".*"),  # default
-    ],
-)
-def test_args_accounts(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.accounts_regex == expected
+PORTFOLIO_DEFAULTS = {
+    "accounts_regex": ".*",
+    "labels": "",
+    "compare": False,
+    "compare_accounts": False,
+    "sort": "a",
+    "history": False,
+    "list": False,
+}
+
+
+PORTFOLIO_OPTIONS = [
+    ([], {}),
+    (["-a", "401k"], {"accounts_regex": "401k"}),
+    (["--accounts", "(a|b|c)$"], {"accounts_regex": "(a|b|c)$"}),
+    (["-L", "small large"], {"labels": "small large"}),
+    (["--labels", "mid, large"], {"labels": "mid, large"}),
+    (["-c"], {"compare": True}),
+    (["--compare"], {"compare": True}),
+    (["-C"], {"compare_accounts": True}),
+    (["--compare-accounts"], {"compare_accounts": True}),
+    (["-s", "value"], {"sort": "value"}),
+    (["--sort", "%"], {"sort": "%"}),
+    (["-H"], {"history": True}),
+    (["--history"], {"history": True}),
+    (["-l"], {"list": True}),
+    (["--list"], {"list": True}),
+]
 
 
 @pytest.mark.parametrize(
-    "test_input, expected",
-    [
-        (["-L", "small large"], "small large"),
-        (["--labels", "mid, large"], "mid, large"),
-        ([], ""),  # default
-    ],
+    "argv, changes",
+    PORTFOLIO_OPTIONS,
+    ids=[" ".join(argv) or "defaults" for argv, _ in PORTFOLIO_OPTIONS],
 )
-def test_args_labels(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.labels == expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [(["-H"], True), (["--history"], True), ([], False)]
-)
-def test_args_command(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.history is expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [(["-l"], True), (["--list"], True), ([], False)]
-)
-def test_args_list(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.list is expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected", [(["-c"], True), (["--compare"], True), ([], False)]
-)
-def test_args_compare(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.compare is expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [(["-C"], True), (["--compare-accounts"], True), ([], False)],
-)
-def test_args_compare_accounts_only(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.compare_accounts is expected
-
-
-@pytest.mark.parametrize(
-    "test_input, expected",
-    [(["-s", "value"], "value"), (["--sort", "%"], "%"), ([], "a")],  # default
-)
-def test_args_sort(test_input, expected):
-    args = portfolio.get_args(test_input)
-    assert args.sort == expected
+def test_options(parse_cli, argv, changes):
+    args, _ = parse_cli("port", *argv)
+    assert {name: getattr(args, name) for name in PORTFOLIO_DEFAULTS} == (
+        PORTFOLIO_DEFAULTS | changes
+    )
