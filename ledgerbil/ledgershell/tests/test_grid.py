@@ -259,27 +259,50 @@ def test_get_column_accounts_depth_two(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.print")
+@mock.patch(__name__ + ".grid.warn_column_total")
 @mock.patch(__name__ + ".grid.get_ledger_output")
-def test_get_column_accounts_differing_totals(mock_ledger_output, mock_print):
+def test_get_column_accounts_parent_and_child(mock_ledger_output, mock_warn):
+    """ledger --flat includes child amounts in a parent that has its own"""
     output = dedent("""\
                     $ 49.998  expenses: parent
                     $ 29.999  expenses: parent: child
+                    $ 10.00   expenses: parent: child: baby
+                    $ 5.00    expenses: parent: child2
+                    $ 7.00    expenses: parentless
         --------------------
-                    $ 49.998""")
+                    $ 56.998""")
     mock_ledger_output.return_value = output
-    expected = {"expenses: parent": 49.998, "expenses: parent: child": 29.999}
+    expected = {
+        "expenses: parent": pytest.approx(14.999),
+        "expenses: parent: child": pytest.approx(19.999),
+        "expenses: parent: child: baby": 10,
+        "expenses: parent: child2": 5,
+        "expenses: parentless": 7,
+    }
     assert grid.get_column_accounts("2018", ()) == expected
-    mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
-    )
-    message = (
-        "Warning: Differing total found between ledger's 49.998 and "
-        "ledgerbil's 79.997 for --period 2018. Ledger's will be the correct "
-        "total. This is mostly likely caused by funds being applied to both a "
-        "parent and child account."
-    )
-    mock_print.assert_called_once_with(message, file=sys.stderr)
+    assert grid.get_column_accounts("2018", (), depth=2) == {
+        "expenses: parent": pytest.approx(49.998),
+        "expenses: parentless": 7,
+    }
+    mock_warn.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "inclusive, expected",
+    [
+        ({}, {}),
+        ({"a": 5}, {"a": 5}),
+        ({"a:b": 5, "a:c": 3}, {"a:b": 5, "a:c": 3}),
+        ({"a": 8, "a:b": 5}, {"a": 3, "a:b": 5}),
+        # grandparent with no listed parent in between
+        ({"a": 8, "a:b:c": 5}, {"a": 3, "a:b:c": 5}),
+        ({"a": 9, "a:b": 6, "a:b:c": 5}, {"a": 3, "a:b": 1, "a:b:c": 5}),
+        # "ab" is not a child of "a"
+        ({"a": 8, "ab": 5}, {"a": 8, "ab": 5}),
+    ],
+)
+def test_get_exclusive_amounts(inclusive, expected):
+    assert grid.get_exclusive_amounts(inclusive) == expected
 
 
 @pytest.mark.parametrize("test_input", [-2.50, 2.44, 2.444, 2.56, 2.556])
@@ -305,8 +328,7 @@ def test_get_column_accounts_floating_point_diffs_not_ok(
     message = (
         "Warning: Differing total found between ledger's 2.5 and "
         f"ledgerbil's {test_input} for --period 2018. Ledger's will be "
-        "the correct total. This is mostly likely caused by funds being "
-        "applied to both a parent and child account."
+        "the correct total."
     )
     mock_print.assert_called_once_with(message, file=sys.stderr)
 

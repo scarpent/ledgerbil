@@ -267,44 +267,60 @@ def get_column_accounts(period_name, ledger_args, depth=0):
     lines = get_ledger_output(
         ("balance", "--flat", "--period", period_name) + ledger_args
     ).split("\n")
-    column = defaultdict(int)
-    next_is_total = False
+    inclusive = {}
+    ledgers_total = None
 
-    for line in lines:
-        if next_is_total:
-            validate_column_total(
-                period_name,
-                column_total=sum(column.values()),
-                ledgers_total=util.get_float(line),
-            )
+    for i, line in enumerate(lines):
+        if line and line[0] == "-":  # ledger's total line separator
+            ledgers_total = util.get_float(lines[i + 1])
             break
-        elif line and line[0] == "-":  # ledger's total line separator
-            next_is_total = True
-            continue
         elif line == "":  # last element when ledger doesn't give a total
             break
 
         balance = get_account_balance(line)
         # should match as long as --market is used?
         assert balance, f"Did not find expected account and dollars: {line}"
-        account = balance.account
+        inclusive[balance.account] = balance.amount
+
+    column = defaultdict(int)
+    for account, amount in get_exclusive_amounts(inclusive).items():
         if depth > 0:
-            account_parts = balance.account.split(":")
-            account = ":".join(account_parts[:depth])
-        column[account] += balance.amount
+            account = ":".join(account.split(":")[:depth])
+        column[account] += amount
+
+    if ledgers_total is not None:
+        validate_column_total(
+            period_name,
+            column_total=sum(column.values()),
+            ledgers_total=ledgers_total,
+        )
 
     return column
 
 
-def validate_column_total(period_name, column_total=0, ledgers_total=0):
-    # Ledger has an unfortunate way of reporting things with --flat, when
-    # funds are applied to both parent and child account. It appears to
-    # double count them in line items but not in the total.
+def get_exclusive_amounts(inclusive):
+    """Convert ledger's --flat amounts to each account's own amount.
 
-    # In the column total, which is "our" total and what will be shown in
-    # the report, we will get the wrong sum. Let's warn when this happens.
-    # (Which means ledgerbil's stance is that you really shouldn't use
-    # your accounts this way.)
+    With --flat, ledger reports an account that has postings of its own
+    and also has postings in a child account with the child's amount
+    included, e.g. $20 to "e: parent" and $30 to "e: parent: child"
+    shows "e: parent" as $50. Subtract each listed account from its
+    nearest listed ancestor so that the amounts sum to ledger's total.
+    """
+    exclusive = dict(inclusive)
+    for account, amount in inclusive.items():
+        parts = account.split(":")
+        for i in range(len(parts) - 1, 0, -1):
+            ancestor = ":".join(parts[:i])
+            if ancestor in inclusive:
+                exclusive[ancestor] -= amount
+                break
+    return exclusive
+
+
+def validate_column_total(period_name, column_total=0, ledgers_total=0):
+    # Parent/child double counting from --flat is handled by
+    # get_exclusive_amounts, so a difference here is unexpected: warn.
 
     # We'll not concern ourselves over small floating point differences
     if round(abs(column_total - ledgers_total), 2) > 0.05:
@@ -315,8 +331,7 @@ def warn_column_total(period_name, column_total=0, ledgers_total=0):
     message = (
         f"Warning: Differing total found between ledger's {ledgers_total} "
         f"and ledgerbil's {column_total} for --period {period_name}. "
-        "Ledger's will be the correct total. This is mostly likely caused "
-        "by funds being applied to both a parent and child account."
+        "Ledger's will be the correct total."
     )
     print(message, file=sys.stderr)
 
