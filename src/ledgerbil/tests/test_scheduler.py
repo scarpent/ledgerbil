@@ -1,10 +1,10 @@
 from datetime import date
 from textwrap import dedent
-from unittest import mock
 
 import pytest
 
 from .. import scheduler, util
+from ..ledgerbilexceptions import ERROR_RETURN_VALUE
 from ..ledgerfile import LedgerFile
 from . import filetester as FT
 from .test_schedulefile import schedule_testdata
@@ -52,8 +52,9 @@ def test_next_date_advances(ledger_file, schedule, enter_days, before, after):
     )
 
 
-def test_run_enter_days_less_than_one():
-    schedulefiledata = dedent("""\
+def test_run_enter_days_less_than_one(ledger_file):
+    """With enter 0 days, nothing is entered and the schedule is untouched."""
+    schedule_data = dedent("""\
         ;; scheduler ; enter 0 days
 
         2014/03/23 absolute insurance
@@ -72,56 +73,39 @@ def test_run_enter_days_less_than_one():
             a: checking up                          $-75
 
         """)
-    with FT.temp_file(schedulefiledata) as temp_schedule_filename:
-        with FT.temp_file("") as temp_ledger_file:
-            ledgerfile = LedgerFile(temp_ledger_file)
-            return_value = scheduler.run_scheduler(ledgerfile, temp_schedule_filename)
-            assert not return_value
+    schedule_file = ledger_file(schedule_data, "schedule.ldg")
+    journal = ledger_file("")
 
-            actual_data = FT.read_file(temp_schedule_filename)
-            expected_data = schedulefiledata
-
-    assert actual_data == expected_data
+    assert not scheduler.run_scheduler(LedgerFile(journal), schedule_file)
+    assert FT.read_file(schedule_file) == schedule_data
+    assert FT.read_file(journal) == ""
 
 
-@mock.patch(__name__ + ".scheduler.handle_error")
-def test_scheduler_error(mock_error):
-    schedulefiledata = ";; scheduler enter 321 days"
-    with FT.temp_file(schedulefiledata) as temp_schedule_filename:
-        ledgerfile = None  # is going to error before we use ledgerfile
-        scheduler.run_scheduler(ledgerfile, temp_schedule_filename)
-        expected = dedent("""\
-            Invalid schedule file config:
-            ;; scheduler enter 321 days
-            Expected:
-            ;; scheduler ; enter N days""")
-        mock_error.assert_called_once_with(expected)
+@pytest.mark.parametrize(
+    "run",
+    [
+        lambda schedule_file: scheduler.run_scheduler(None, schedule_file),
+        scheduler.print_next_scheduled_date,
+    ],
+    ids=["run_scheduler", "print_next_scheduled_date"],
+)
+def test_bad_schedule_config(ledger_file, capsys, run):
+    schedule_file = ledger_file(";; scheduler enter 321 days", "schedule.ldg")
+    assert run(schedule_file) == ERROR_RETURN_VALUE
+    assert capsys.readouterr().err == dedent("""\
+        Invalid schedule file config:
+        ;; scheduler enter 321 days
+        Expected:
+        ;; scheduler ; enter N days
+        """)
 
 
-@mock.patch(__name__ + ".scheduler.print")
-def test_next_scheduled_date(mock_print):
-    with FT.temp_file(schedule_testdata) as tempfile:
-        return_value = scheduler.print_next_scheduled_date(tempfile)
-    assert return_value is None
-    mock_print.assert_called_once_with("2007/07/07")
-
-
-@mock.patch(__name__ + ".scheduler.print")
-def test_next_scheduled_date_no_next(mock_print):
-    with FT.temp_file(";; scheduler ; enter 45 days") as tempfile:
-        return_value = scheduler.print_next_scheduled_date(tempfile)
-    assert return_value is None
-    mock_print.assert_called_once_with("")
-
-
-@mock.patch(__name__ + ".scheduler.handle_error")
-def test_next_scheduled_date_scheduler_exception(mock_error):
-    schedulefile_data = ";; scheduler enter 567 days"
-    with FT.temp_file(schedulefile_data) as temp_schedule_filename:
-        scheduler.print_next_scheduled_date(temp_schedule_filename)
-        expected = dedent("""\
-                Invalid schedule file config:
-                ;; scheduler enter 567 days
-                Expected:
-                ;; scheduler ; enter N days""")
-        mock_error.assert_called_once_with(expected)
+@pytest.mark.parametrize(
+    "schedule_data, expected",
+    [(schedule_testdata, "2007/07/07\n"), (";; scheduler ; enter 45 days", "\n")],
+    ids=["next", "none"],
+)
+def test_print_next_scheduled_date(ledger_file, capsys, schedule_data, expected):
+    schedule_file = ledger_file(schedule_data, "schedule.ldg")
+    assert scheduler.print_next_scheduled_date(schedule_file) is None
+    assert capsys.readouterr().out == expected

@@ -1,7 +1,8 @@
 from textwrap import dedent
 
+import pytest
+
 from ..schedulefile import ScheduleFile
-from . import filetester as FT
 
 schedule_testdata = dedent("""\
     ;; scheduler ; enter 45 days
@@ -23,24 +24,20 @@ schedule_testdata = dedent("""\
     """)
 
 
-def test_next_scheduled_transaction():
-    with FT.temp_file(schedule_testdata) as tempfilename:
-        schedulefile = ScheduleFile(tempfilename)
-    assert schedulefile.next_scheduled_date() == "2007/07/07"
+@pytest.mark.parametrize(
+    "schedule_data, expected",
+    [(schedule_testdata, "2007/07/07"), (";; scheduler ; enter 45 days", "")],
+    ids=["next", "none"],
+)
+def test_next_scheduled_date(ledger_file, schedule_data, expected):
+    schedulefile = ScheduleFile(ledger_file(schedule_data, "schedule.ldg"))
+    assert schedulefile.next_scheduled_date() == expected
 
 
-def test_next_scheduled_transaction_no_next():
-    scheduler_data = ";; scheduler ; enter 45 days"
-    with FT.temp_file(scheduler_data) as tempfilename:
-        schedulefile = ScheduleFile(tempfilename)
-    assert schedulefile.next_scheduled_date() == ""
-
-
-def test_add_thing_with_no_lines():
-    scheduler_data = ";; scheduler ; enter 45 days"
-    with FT.temp_file(scheduler_data) as tempfilename:
-        schedulefile = ScheduleFile(tempfilename)
-
+def test_add_thing_with_no_lines(ledger_file):
+    schedulefile = ScheduleFile(
+        ledger_file(";; scheduler ; enter 45 days", "schedule.ldg")
+    )
     assert len(schedulefile.things) == 1
     schedulefile.add_thing_from_lines([])
     assert len(schedulefile.things) == 1
