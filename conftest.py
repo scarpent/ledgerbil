@@ -1,6 +1,7 @@
 import os
 import shutil
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
@@ -35,6 +36,18 @@ def pytest_runtest_setup(item):
     for marker, command in REQUIRED_COMMANDS.items():
         if item.get_closest_marker(marker) and not shutil.which(command):
             pytest.skip(f"{command} not found")
+
+
+@pytest.fixture
+def ledger_file(tmp_path):
+    """Write (dedented) text to a file under tmp_path; returns its path as a str."""
+
+    def write(text, name="journal.ledger"):
+        path = tmp_path / name
+        path.write_text(dedent(text), encoding="utf-8")
+        return str(path)
+
+    return write
 
 
 @pytest.fixture

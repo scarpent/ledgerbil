@@ -188,18 +188,6 @@ def add_parsers(subparsers, parents=()):
     parser.set_defaults(func=partial(run_schedule_command, parser))
 
 
-def get_args(args):
-    parser = argparse.ArgumentParser(
-        prog="ledgerbil", description=DESCRIPTION, formatter_class=help_formatter
-    )
-    add_arguments(parser)
-
-    if not args:
-        parser.print_help()
-
-    return parser.parse_args(args)
-
-
 def add_arguments(parser):
     parser.add_argument(
         "-f",
@@ -248,8 +236,3 @@ def add_arguments(parser):
         action="store_true",
         help="show the date of the next scheduled transaction",
     )
-
-
-def main(argv=None):
-    args = get_args(argv or [])
-    return run_ledgerbil(args)
