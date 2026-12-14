@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from ..ledgerbilexceptions import LdgReconcilerError
-from ..ledgerthing import (
+from ledgerbil.ledgerbilexceptions import LdgReconcilerError
+from ledgerbil.ledgerthing import (
     REC_CLEARED,
     REC_PENDING,
     REC_UNCLEARED,

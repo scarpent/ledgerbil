@@ -5,9 +5,10 @@ from unittest import mock
 
 import pytest
 
-from .. import __main__ as main
-from .. import ledgerbil
-from ..ledgerbilexceptions import ERROR_RETURN_VALUE
+from ledgerbil import __main__ as main
+from ledgerbil import ledgerbil
+from ledgerbil.ledgerbilexceptions import ERROR_RETURN_VALUE
+
 from .test_schedulefile import schedule_testdata
 
 BAD_SCHEDULE_CONFIG_ERROR = dedent("""\

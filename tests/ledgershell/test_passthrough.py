@@ -2,7 +2,7 @@ from unittest import mock
 
 import pytest
 
-from .. import passthrough
+from ledgerbil.ledgershell import passthrough
 
 
 @mock.patch.object(passthrough, "get_ledger_output")

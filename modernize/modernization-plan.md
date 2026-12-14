@@ -95,7 +95,7 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
      same `test_main.py`. The shim is private's, before `8e5bb3a` removed
      it.
    - Deliberate differences: the shim stays, and its tests live in
-     `src/ledgerbil/tests/test_entry_points.py` (not in `test_main.py`), so the shared
+     `tests/test_entry_points.py` (not in `test_main.py`), so the shared
      file matches. `settings_getter.REPO_DIR` points the stop check at the
      repo root's `ledgerbil/settings.py`, where git leaves an old one.
      `MIGRATING.md` step 4 says to remove the leftover root `ledgerbil/`.
@@ -150,10 +150,12 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
      "not configured" message didn't say the toml wasn't found.
    - `main.py` now passes on the other commands' exit codes.
 
-## Phase 3 — test modernization
+## Phase 3 — test modernization ✅ (2026-12-14)
 
 Mirrors the private fork's test plan (all six phases); see
-[modernize-tests-plan.md](modernize-tests-plan.md).
+[modernize-tests-plan.md](modernize-tests-plan.md). Done by replaying
+private's test commits (`d7597f1` … `e274d2b`) one for one, so the two
+histories line up; each commit names the private commit it came from.
 
 ## Phase 4 — bug fixes found during the private modernization
 

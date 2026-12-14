@@ -4,8 +4,8 @@ from unittest import mock
 
 import pytest
 
-from ...colorable import Colorable
-from .. import investments
+from ledgerbil.colorable import Colorable
+from ledgerbil.ledgershell import investments
 
 PRICES_FILE = os.path.join("lmn", "ijk")
 

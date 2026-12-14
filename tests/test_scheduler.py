@@ -4,9 +4,10 @@ from textwrap import dedent
 
 import pytest
 
-from .. import scheduler, util
-from ..ledgerbilexceptions import ERROR_RETURN_VALUE
-from ..ledgerfile import LedgerFile
+from ledgerbil import scheduler, util
+from ledgerbil.ledgerbilexceptions import ERROR_RETURN_VALUE
+from ledgerbil.ledgerfile import LedgerFile
+
 from .test_schedulefile import schedule_testdata
 
 

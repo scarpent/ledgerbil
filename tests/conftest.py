@@ -11,7 +11,7 @@ import pytest
 from ledgerbil import settings_getter, util
 from ledgerbil.colorable import Colorable
 
-SAMPLE_CONFIG = Path(__file__).parent / "sample" / "ledgerbil.toml"
+SAMPLE_CONFIG = Path(__file__).parent.parent / "sample" / "ledgerbil.toml"
 
 # Settings read at import/collection time, before the fixture below runs,
 # would otherwise fall through to a real config (e.g. ~/.config/ledgerbil).

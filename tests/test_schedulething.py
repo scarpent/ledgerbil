@@ -3,10 +3,10 @@ from textwrap import dedent
 
 import pytest
 
-from .. import schedulething as ST
-from .. import util
-from ..ledgerbilexceptions import LdgSchedulerError
-from ..schedulething import ScheduleThing
+from ledgerbil import schedulething as ST
+from ledgerbil import util
+from ledgerbil.ledgerbilexceptions import LdgSchedulerError
+from ledgerbil.schedulething import ScheduleThing
 
 
 @pytest.fixture(autouse=True)

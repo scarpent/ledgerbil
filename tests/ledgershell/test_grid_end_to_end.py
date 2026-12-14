@@ -5,9 +5,9 @@ from textwrap import dedent
 
 import pytest
 
-from ... import settings_getter
-from ...colorable import Colorable
-from .. import grid
+from ledgerbil import settings_getter
+from ledgerbil.colorable import Colorable
+from ledgerbil.ledgershell import grid
 
 pytestmark = pytest.mark.ledger
 

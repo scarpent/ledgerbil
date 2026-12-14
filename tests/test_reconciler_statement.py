@@ -7,9 +7,9 @@ from unittest import mock
 
 import pytest
 
-from .. import reconciler, settings_getter
-from ..ledgerfile import LedgerFile
-from ..reconciler import (
+from ledgerbil import reconciler, settings_getter
+from ledgerbil.ledgerfile import LedgerFile
+from ledgerbil.reconciler import (
     Reconciler,
 )
 

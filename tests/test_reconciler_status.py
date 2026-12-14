@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 
-from .. import reconciler, util
+from ledgerbil import reconciler, util
 
 
 @pytest.fixture(autouse=True)

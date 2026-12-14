@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from .. import settings_getter
+from ledgerbil import settings_getter
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[1]
 SAMPLE_CONFIG = str(REPO / "sample" / "ledgerbil.toml")
 
 

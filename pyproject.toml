@@ -26,7 +26,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["src", "syntax", "scripts"]
+testpaths = ["tests", "syntax", "scripts"]
 norecursedirs = [".*", "__pycache__", "ve"]
 addopts = "--cov ledgerbil --cov scripts --cov-report term-missing -q --color=yes --no-cov-on-fail --cov-branch --verbose"
 markers = [

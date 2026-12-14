@@ -1,6 +1,6 @@
 import pytest
 
-from ..colorable import Colorable, UnsupportedColorError
+from ledgerbil.colorable import Colorable, UnsupportedColorError
 
 
 def test_len():

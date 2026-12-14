@@ -4,7 +4,7 @@ from textwrap import dedent
 
 import pytest
 
-from .. import settings_getter
+from ledgerbil import settings_getter
 
 
 class MockSettingsEmpty:
@@ -168,7 +168,7 @@ def test_load_config_follows_symlink(tmp_path):
 
 
 def test_sample_config_loads():
-    sample = Path(__file__).parents[3] / "sample" / "ledgerbil.toml"
+    sample = Path(__file__).parents[1] / "sample" / "ledgerbil.toml"
     loaded = settings_getter.load_config(sample)
     for ledger_file in loaded.LEDGER_FILES:
         assert os.path.isfile(os.path.join(loaded.LEDGER_DIR, ledger_file))
@@ -246,14 +246,14 @@ def test_get_settings_toml_beats_legacy_settings_py(no_config_env, monkeypatch):
 
 
 def test_sample_config_has_file_defaults():
-    sample = Path(__file__).parents[3] / "sample" / "ledgerbil.toml"
+    sample = Path(__file__).parents[1] / "sample" / "ledgerbil.toml"
     loaded = settings_getter.load_config(sample)
     assert os.path.isfile(loaded.JOURNAL_FILE)
     assert os.path.isfile(loaded.SCHEDULE_FILE)
 
 
 def test_legacy_settings_file_is_at_the_repo_root():
-    repo = Path(__file__).resolve().parents[3]
+    repo = Path(__file__).resolve().parents[1]
     assert settings_getter.LEGACY_SETTINGS_FILE == repo / "ledgerbil" / "settings.py"
     assert settings_getter.MIGRATING_DOC == repo / "MIGRATING.md"
 

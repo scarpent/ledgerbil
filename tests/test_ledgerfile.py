@@ -4,9 +4,9 @@ from textwrap import dedent
 
 import pytest
 
-from ..ledgerbilexceptions import LdgReconcilerError
-from ..ledgerfile import LedgerFile
-from ..ledgerthing import LedgerThing
+from ledgerbil.ledgerbilexceptions import LdgReconcilerError
+from ledgerbil.ledgerfile import LedgerFile
+from ledgerbil.ledgerthing import LedgerThing
 
 # a realistic journal: parsing then printing/writing it must reproduce it exactly
 ROUND_TRIP_FILE = Path(__file__).parent / "files" / "round-trip.ledger"

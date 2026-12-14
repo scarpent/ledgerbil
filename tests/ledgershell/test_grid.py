@@ -4,9 +4,9 @@ from unittest import mock
 
 import pytest
 
-from ... import settings_getter
-from ...colorable import Colorable
-from .. import grid
+from ledgerbil import settings_getter
+from ledgerbil.colorable import Colorable
+from ledgerbil.ledgershell import grid
 
 
 @pytest.fixture(autouse=True)

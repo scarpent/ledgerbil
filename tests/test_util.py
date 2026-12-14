@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from .. import settings_getter, util
+from ledgerbil import settings_getter, util
 
 
 @pytest.fixture(autouse=True)

@@ -2,6 +2,38 @@
 
 > **Temporary.** Delete with the rest of `modernize/` before merging.
 
+> **Done (2026-12-14).** All six phases, by replaying the private fork's
+> test commits one for one (`d7597f1` … `e274d2b`; each public commit
+> names its private one). For how to write tests now, see
+> [tests/README.md](../tests/README.md).
+>
+> How it was done: for each private commit, a file that was identical to
+> private's version before the commit was replaced with private's version
+> after it; other files got the commit's diff, and the rejected hunks
+> (all bulk reconcile, or imports only bulk used) were dropped by hand.
+> Private-only test files (checker, committer, formatter, linter, tbr,
+> titlecase, reconciler bulk) were skipped.
+>
+> Differences from private, all deliberate:
+>
+> - `tests/test_legacy_switches.py` holds the legacy-switch tests, in the
+>   new style: running the old form through `__main__`, its `-s`/`-f`
+>   required errors, reconcile taking precedence over schedule and sort,
+>   its parsing, and `--config` with it. Private dropped the form before
+>   its test work, so `test_ledgerbil.py` and `test_main.py` match
+>   private's apart from bulk reconcile and (in `test_main.py`) private's
+>   tests that reject the old form.
+> - `ledgerbil.get_args` / `ledgerbil.main`, unused since the subcommands,
+>   were removed with the `test_ledgerbil.py` conversion (private removed
+>   them in `416b30c`).
+> - `tests/test_entry_points.py`, the `settings.py` stop check tests in
+>   `test_settings_getter.py`, and `scripts/test_convert_settings.py` are
+>   this repo's own; `tests/README.md` lists them.
+> - The `git` marker is kept in `conftest.py` and `pyproject.toml` for
+>   parity; nothing here uses it.
+> - Coverage counts `ledgerbil` and `scripts` (`--cov ledgerbil --cov
+>   scripts`), as before.
+
 Companion to [modernization-plan.md](modernization-plan.md) (its Phase 3).
 Follows the private fork's `docs/modernize-tests-plan.md`, applied only to the
 tests that exist here (no checker, committer, linter, tbr or bulk-reconcile

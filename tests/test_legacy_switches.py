@@ -12,9 +12,10 @@ from unittest import mock
 
 import pytest
 
-from .. import __main__ as main
-from .. import ledgerbil, settings_getter
-from ..ledgerbilexceptions import ERROR_RETURN_VALUE
+from ledgerbil import __main__ as main
+from ledgerbil import ledgerbil, settings_getter
+from ledgerbil.ledgerbilexceptions import ERROR_RETURN_VALUE
+
 from .test_ledgerbil import BAD_SCHEDULE_CONFIG_ERROR, SORTED, UNSORTED
 from .test_schedulefile import schedule_testdata
 

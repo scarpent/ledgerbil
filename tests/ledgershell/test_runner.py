@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from .. import runner
+from ledgerbil.ledgershell import runner
 
 
 @pytest.fixture(autouse=True)

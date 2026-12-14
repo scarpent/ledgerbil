@@ -3,9 +3,9 @@ from unittest import mock
 
 import pytest
 
-from .. import __main__ as main
-from .. import ledgerbil, settings_getter
-from ..ledgershell import grid, investments
+from ledgerbil import __main__ as main
+from ledgerbil import ledgerbil, settings_getter
+from ledgerbil.ledgershell import grid, investments
 
 # add_parser binds each module's run function as the parser's func when the
 # parser is built, so patching run before calling main.main is enough

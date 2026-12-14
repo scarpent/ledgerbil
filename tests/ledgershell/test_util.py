@@ -1,6 +1,6 @@
 import pytest
 
-from .. import util
+from ledgerbil.ledgershell import util
 
 
 @pytest.mark.parametrize(

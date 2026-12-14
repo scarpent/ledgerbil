@@ -2,7 +2,7 @@ from textwrap import dedent
 
 import pytest
 
-from ..schedulefile import ScheduleFile
+from ledgerbil.schedulefile import ScheduleFile
 
 schedule_testdata = dedent("""\
     ;; scheduler ; enter 45 days

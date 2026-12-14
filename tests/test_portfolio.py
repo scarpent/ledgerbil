@@ -3,9 +3,9 @@ from unittest import mock
 
 import pytest
 
-from .. import portfolio
-from ..colorable import Colorable
-from ..ledgerbilexceptions import LdgPortfolioError
+from ledgerbil import portfolio
+from ledgerbil.colorable import Colorable
+from ledgerbil.ledgerbilexceptions import LdgPortfolioError
 
 
 @pytest.fixture(autouse=True)
