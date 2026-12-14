@@ -121,8 +121,9 @@ uv run main.py --help   # run ledgerbil
 ```
 
 Copy `ledgerbil/settings.py.example` to `ledgerbil/settings.py` first;
-the tests use it, and it points at the sample data in the repo (see
-[settings.py](#settingspy) below).
+the tests need it (see [settings.py](#settingspy) below). To try the
+ledger commands on the sample data in the repo, point `LEDGER_DIR` at
+the `sample` directory.
 
 Some commands (grid, inv, pass, ...) also need
 [ledger](https://ledger-cli.org/) installed.
