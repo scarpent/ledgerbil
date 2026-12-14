@@ -1,4 +1,3 @@
-import sys
 from datetime import date
 from textwrap import dedent
 from unittest import mock
@@ -293,10 +292,9 @@ def test_get_exclusive_amounts(inclusive, expected):
 
 @pytest.mark.parametrize("test_input", [-2.50, 2.44, 2.444, 2.56, 2.556])
 @mock.patch.object(grid, "sum")
-@mock.patch.object(grid, "print")
 @mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_floating_point_diffs_not_ok(
-    mock_ledger_output, mock_print, mock_sum, test_input
+    mock_ledger_output, mock_sum, test_input, capsys
 ):
     """should warn about rounded total difference greater than .05"""
     output = dedent("""\
@@ -314,9 +312,9 @@ def test_get_column_accounts_floating_point_diffs_not_ok(
     message = (
         "Warning: Differing total found between ledger's 2.5 and "
         f"ledgerbil's {test_input} for --period 2018. Ledger's will be "
-        "the correct total."
+        "the correct total.\n"
     )
-    mock_print.assert_called_once_with(message, file=sys.stderr)
+    assert capsys.readouterr().err == message
 
 
 @pytest.mark.parametrize("test_input", [2.55, 2.554, 2.5, 2.45, 2.449])
@@ -1132,32 +1130,29 @@ def test_get_flat_report_header_lists(test_input, expected):
     assert grid.get_flat_report_header_lists(*test_input) == expected
 
 
-@mock.patch.object(grid, "print")
 @mock.patch.object(grid, "get_grid_report")
-def test_main(mock_get_grid_report, mock_print):
+def test_main(mock_get_grid_report, capsys):
     mock_get_grid_report.return_value = "bananas!"
     test_args = ("-y", "xyz")
     args, unknown = grid.get_args(list(test_args))
     grid.main(list(test_args))
     mock_get_grid_report.assert_called_once_with(args, (test_args[1],))
-    mock_print.assert_called_once_with("bananas!", end="")
+    assert capsys.readouterr().out == "bananas!"
 
 
-@mock.patch.object(grid, "print")
 @mock.patch.object(grid, "get_grid_report")
-def test_main_no_color(mock_get_grid_report, mock_print):
+def test_main_no_color(mock_get_grid_report, capsys):
     mock_get_grid_report.return_value = "\x1b[0;33mbananas!\x1b[0m"
     test_args = ("--no-color",)
     args, unknown = grid.get_args(list(test_args))
     grid.main(list(test_args))
     mock_get_grid_report.assert_called_once_with(args, ())
-    mock_print.assert_called_once_with("bananas!", end="")
+    assert capsys.readouterr().out == "bananas!"
 
 
 @mock.patch.object(grid.Colorable, "get_plain_string")
-@mock.patch.object(grid, "print")
 @mock.patch.object(grid, "get_grid_report")
-def test_main_csv_no_color(mock_get_grid_report, mock_print, mock_colorable):
+def test_main_csv_no_color(mock_get_grid_report, mock_colorable, capsys):
     # csv is already not colored so no reason to uncolor
     mock_get_grid_report.return_value = "bananas!"
     test_args = ("--no-color", "--csv")
@@ -1165,7 +1160,7 @@ def test_main_csv_no_color(mock_get_grid_report, mock_print, mock_colorable):
     grid.main(list(test_args))
     assert not mock_colorable.called
     mock_get_grid_report.assert_called_once_with(args, ())
-    mock_print.assert_called_once_with("bananas!", end="")
+    assert capsys.readouterr().out == "bananas!"
 
 
 GRID_DEFAULTS = {

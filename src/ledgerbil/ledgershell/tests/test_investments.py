@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 
+from ...colorable import Colorable
 from .. import investments
 
 PRICES_FILE = os.path.join("lmn", "ijk")
@@ -19,12 +20,21 @@ def investment_settings(sample_settings):
     sample_settings.INVESTMENT_DEFAULT_END_DATE = "xyz"
 
 
-@mock.patch.object(investments, "print")
-def test_warn_negative_dollars(mock_print):
-    expected = 'Negative dollar amount -10 for "blah".'
+NEGATIVE_WARNING = (
+    'WARNING: Negative dollar amount {amount} for "{account}". This may be a data '
+    "entry mistake, or because we are looking at a date range.\n\n"
+)
+
+
+def plain(text):
+    return Colorable.get_plain_string(text)
+
+
+def test_warn_negative_dollars(capsys):
     investments.warn_negative_dollars("-10", "blah")
-    output = investments.Colorable.get_plain_string(mock_print.call_args[0][0])
-    assert expected in output
+    assert plain(capsys.readouterr().out) == NEGATIVE_WARNING.format(
+        amount="-10", account="blah"
+    )
 
 
 def test_get_investment_command_options_defaults():
@@ -73,9 +83,8 @@ def test_get_investment_command_options_account_with_spaces():
     assert actual == expected
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_ledger_output")
-def test_get_lines_default_args(mock_get_ledger_output, mock_print):
+def test_get_lines_default_args(mock_get_ledger_output, capsys):
     args = investments.get_args([])
     mock_get_ledger_output.return_value = "1\n2\n3"
     lines = investments.get_lines(args)
@@ -83,12 +92,11 @@ def test_get_lines_default_args(mock_get_ledger_output, mock_print):
     mock_get_ledger_output.assert_called_once_with(
         ("bal",) + tuple(shlex.split("abc or cba")) + ("--no-total",) + ("--end", "xyz")
     )
-    assert not mock_print.called
+    assert capsys.readouterr().out == ""
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_ledger_output")
-def test_get_lines_with_args(mock_get_ledger_output, mock_print):
+def test_get_lines_with_args(mock_get_ledger_output, capsys):
     args = investments.get_args(["--accounts", "fu bar", "--end", "ing"])
     mock_get_ledger_output.return_value = "1\n2\n3"
     lines = investments.get_lines(args)
@@ -96,13 +104,12 @@ def test_get_lines_with_args(mock_get_ledger_output, mock_print):
     mock_get_ledger_output.assert_called_once_with(
         ("bal", "fu", "bar", "--no-total", "--end", "ing")
     )
-    assert not mock_print.called
+    assert capsys.readouterr().out == ""
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_ledger_output")
 def test_get_lines_shares_and_alt_defaults(
-    mock_get_ledger_output, mock_print, sample_settings
+    mock_get_ledger_output, sample_settings, capsys
 ):
     sample_settings.INVESTMENT_DEFAULT_ACCOUNTS = "fu or bar"
     sample_settings.INVESTMENT_DEFAULT_END_DATE = "blarg"
@@ -117,12 +124,11 @@ def test_get_lines_shares_and_alt_defaults(
         + ("--no-total", "--exchange", ".")
         + ("--end", "blarg")
     )
-    assert not mock_print.called
+    assert capsys.readouterr().out == ""
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_ledger_output")
-def test_get_lines_print_command(mock_get_ledger_output, mock_print):
+def test_get_lines_print_command(mock_get_ledger_output, capsys):
     args = investments.get_args(["--command"])
     mock_get_ledger_output.return_value = "1\n2\n3"
     lines = investments.get_lines(args)
@@ -134,7 +140,7 @@ def test_get_lines_print_command(mock_get_ledger_output, mock_print):
         "ledger --market --price-db lmn/ijk -f lmn/blarg.ldg "
         "-f lmn/glurg.ldg bal abc or cba --no-total --end xyz"
     )
-    mock_print.assert_called_once_with(expected_print)
+    assert capsys.readouterr().out == expected_print + "\n"
 
 
 @mock.patch.object(investments, "get_lines")
@@ -258,9 +264,8 @@ def test_get_investment_report_single_line(mock_ledger_output):
     assert report.strip() == expected
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_lines")
-def test_less_than_zero(mock_ledger_output, mock_print):
+def test_less_than_zero(mock_ledger_output, capsys):
     shares = ["        -0.103 abcdx  assets: 401k: big co 500 idx"]
     dollars = ["             $ -8.31  assets: 401k: big co 500 idx"]
     mock_ledger_output.side_effect = [shares, dollars]
@@ -271,15 +276,14 @@ def test_less_than_zero(mock_ledger_output, mock_print):
     actual_report = investments.Colorable.get_plain_string(
         investments.get_investment_report(args)
     )
-    actual_print = investments.Colorable.get_plain_string(mock_print.call_args[0][0])
+    actual_print = plain(capsys.readouterr().out)
 
     assert actual_report.strip() == expected_report
     assert expected_print in actual_print
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_lines")
-def test_less_than_zero_cash(mock_ledger_output, mock_print):
+def test_less_than_zero_cash(mock_ledger_output, capsys):
     shares = ["        $ -10.00  cash"]
     dollars = ["             $ -10.00  cash"]
     mock_ledger_output.side_effect = [shares, dollars]
@@ -290,7 +294,7 @@ def test_less_than_zero_cash(mock_ledger_output, mock_print):
     actual_report = investments.Colorable.get_plain_string(
         investments.get_investment_report(args)
     )
-    actual_print = investments.Colorable.get_plain_string(mock_print.call_args[0][0])
+    actual_print = plain(capsys.readouterr().out)
 
     assert actual_report.strip() == expected_report
     assert expected_print in actual_print
@@ -345,17 +349,15 @@ def test_assertion_for_non_matching_accounts(mock_ledger_output):
     assert str(excinfo.value) == expected
 
 
-@mock.patch.object(investments, "print")
 @mock.patch.object(investments, "get_lines")
-def test_main(mock_get_lines, mock_print):
+def test_main(mock_get_lines, capsys):
     shares = ["        15.000 qwrty  assets: ira: glass idx"]
     dollars = ["            $ 150.00  assets: ira: glass idx"]
     mock_get_lines.side_effect = [shares, dollars]
     investments.main([])
-    output = investments.Colorable.get_plain_string(mock_print.call_args[0][0])
-    expected = "15.0 qwrty         $ 150.00   assets: ira: glass idx"
-    assert output.strip() == expected
-    assert mock_print.call_args[1] == {"end": ""}
+    assert plain(capsys.readouterr().out) == (
+        "        15.0 qwrty         $ 150.00   assets: ira: glass idx\n"
+    )
 
 
 @mock.patch.object(investments, "get_args")

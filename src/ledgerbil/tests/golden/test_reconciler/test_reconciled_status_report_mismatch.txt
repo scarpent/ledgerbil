@@ -1,0 +1,2 @@
+2007/07/07          15.0          10.0  a: def
+ prev date  prev balance   ldg cleared  account

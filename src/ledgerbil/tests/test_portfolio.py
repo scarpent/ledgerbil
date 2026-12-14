@@ -727,11 +727,9 @@ def test_get_comparison_report_line_no_value():
 
 
 @mock.patch.object(portfolio, "get_portfolio_report", return_value="hi!")
-@mock.patch.object(portfolio, "print")
-def test_main(mock_print, mock_report):
+def test_main(mock_report, capsys):
     portfolio.main([])
-    expected = "hi!"
-    mock_print.assert_called_once_with(expected)
+    assert capsys.readouterr().out == "hi!\n"
 
 
 PORTFOLIO_DEFAULTS = {

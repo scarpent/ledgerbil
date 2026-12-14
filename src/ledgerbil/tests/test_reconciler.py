@@ -1,5 +1,4 @@
 import os
-import sys
 from datetime import date
 from textwrap import dedent
 from unittest import mock
@@ -882,8 +881,7 @@ def test_get_key_and_cache_no_cache(ledger_file):
     assert cache == {}
 
 
-@mock.patch.object(reconciler, "print")
-def test_get_key_and_cache_error(mock_print, ledger_file):
+def test_get_key_and_cache_error(ledger_file, capsys):
     tempfilename = ledger_file(testcache)
     recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
@@ -892,15 +890,13 @@ def test_get_key_and_cache_error(mock_print, ledger_file):
         with mock.patch("builtins.open") as mock_open:
             mock_open.side_effect = IOError("BLAH!")
             key, cache = recon.get_key_and_cache()
-    expected = "Error getting reconciler cache: BLAH!"
-    mock_print.assert_called_with(expected, file=sys.stderr)
+    assert capsys.readouterr().err == "Error getting reconciler cache: BLAH!\n"
     assert key == "a: cash"
     assert cache == {}
 
 
-@mock.patch.object(reconciler, "print")
 @mock.patch.object(reconciler.Reconciler, "get_key_and_cache")
-def test_save_cache_error(mock_get_key_and_cache, mock_print, ledger_file):
+def test_save_cache_error(mock_get_key_and_cache, ledger_file, capsys):
     mock_get_key_and_cache.return_value = ("cash", {})
     tempfilename = ledger_file(testcache)
     recon = Reconciler([LedgerFile(tempfilename, "cash")])
@@ -908,14 +904,12 @@ def test_save_cache_error(mock_get_key_and_cache, mock_print, ledger_file):
     with mock.patch("builtins.open") as mock_open:
         mock_open.side_effect = IOError("BOO!")
         recon.save_statement_info_to_cache()
-    expected = "Error writing reconciler cache: BOO!"
-    mock_print.assert_called_with(expected, file=sys.stderr)
+    assert capsys.readouterr().err == "Error writing reconciler cache: BOO!\n"
 
 
-@mock.patch.object(reconciler, "print")
 @mock.patch.object(reconciler.Reconciler, "get_date_and_balance")
 @mock.patch.object(reconciler.Reconciler, "get_key_and_cache")
-def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print, ledger_file):
+def test_previous_balance_is_zero(mock_get_key, mock_get_date, ledger_file, capsys):
     teststmt = dedent("""\
         2016/10/26 one
             e: blurg
@@ -926,7 +920,7 @@ def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print, ledge
     tempfilename = ledger_file(teststmt)
     Reconciler([LedgerFile(tempfilename, "cash")])
 
-    output = reconciler.Colorable.get_plain_string(mock_print.call_args_list[2][0][0])
+    output = reconciler.Colorable.get_plain_string(capsys.readouterr().out)
     assert "previous balance: $ 0.00" in output
 
 
@@ -1054,8 +1048,7 @@ def test_reconciler_cmdloop_called(mock_cmdloop, ledger_file):
     mock_cmdloop.assert_called_once()
 
 
-@mock.patch.object(util, "handle_error")
-def test_reconciler_exception(mock_print, ledger_file):
+def test_reconciler_exception(ledger_file, capsys):
     ledgerfile_data = dedent("""
         2017/11/28 zombie investments
             a: 401k: bonds idx            12.357 qwrty @   $20.05
@@ -1068,8 +1061,8 @@ def test_reconciler_exception(mock_print, ledger_file):
     tempfilename = ledger_file(ledgerfile_data)
     ledgerfile = LedgerFile(tempfilename, reconcile_account="bonds")
     run_reconciler([ledgerfile])
-    expected = 'Unhandled shares with non-shares: "a: 401k: bonds idx"'
-    mock_print.assert_called_once_with(expected)
+    expected = 'Unhandled shares with non-shares: "a: 401k: bonds idx"\n'
+    assert capsys.readouterr().err == expected
 
 
 @pytest.mark.parametrize(
@@ -1079,10 +1072,9 @@ def test_reconciler_exception(mock_print, ledger_file):
         (("a", 2.0, 0, "d"), "         a           2.0             0  d"),
     ],
 )
-@mock.patch.object(reconciler, "print")
-def test_print_reconciled_status_line(mock_print, test_input, expected):
+def test_print_reconciled_status_line(test_input, expected, capsys):
     reconciler.print_reconciled_status_line(*test_input)
-    mock_print.assert_called_once_with(expected)
+    assert capsys.readouterr().out == expected + "\n"
 
 
 @pytest.mark.parametrize(
@@ -1102,56 +1094,34 @@ def test_get_expanded_account_name_aliases_not_defined(sample_settings):
     assert reconciler.get_expanded_account_name("abc: def") == "abc: def"
 
 
-@mock.patch.object(reconciler, "print")
-def test_reconciled_status_report_no_mismatches(mock_print):
-    accounts = {"a": reconciler.ReconData("fu: bar", "1997/01/01", 10.0, 10.0)}
-    reconciler.reconciled_status_report(accounts)
-    expected = (
-        "Previous balances match cleared balances from ledger "
-        "for 1 accounts found in reconciler cache."
-    )
-    mock_print.assert_called_once_with(expected)
-
-
-@mock.patch.object(reconciler, "print")
-def test_reconciled_status_report_no_accounts(mock_print):
-    accounts = {}
-    reconciler.reconciled_status_report(accounts)
-    expected = (
-        "Previous balances match cleared balances from ledger "
-        "for 0 accounts found in reconciler cache."
-    )
-    mock_print.assert_called_once_with(expected)
-
-
-def test_reconciled_status_report_normal_return_value():
-    accounts = {}
+@pytest.mark.parametrize(
+    "accounts, count",
+    [
+        ({"a": reconciler.ReconData("fu: bar", "1997/01/01", 10.0, 10.0)}, 1),
+        ({}, 0),
+    ],
+    ids=["one account", "no accounts"],
+)
+def test_reconciled_status_report_no_mismatches(accounts, count, capsys):
     assert reconciler.reconciled_status_report(accounts) is None
+    assert capsys.readouterr().out == (
+        "Previous balances match cleared balances from ledger "
+        f"for {count} accounts found in reconciler cache.\n"
+    )
 
 
-@mock.patch.object(reconciler, "print_reconciled_status_line")
-@mock.patch.object(reconciler.util, "handle_error")
-def test_reconciled_status_report_mismatch(mock_handle_error, mock_print_status_line):
+def test_reconciled_status_report_mismatch(capsys, golden):
     accounts = {
         "fu: bar": reconciler.ReconData("f: bar", "1997/01/01", 10.0, 10.0),
         "abc: def": reconciler.ReconData("a: def", "2007/07/07", 15.0, 10.0),
     }
     reconciler.reconciled_status_report(accounts)
-
-    mock_print_status_line.assert_has_calls(
-        [
-            mock.call("2007/07/07", 15.0, 10.0, "a: def"),
-            mock.call("prev date", "prev balance", "ldg cleared", "account"),
-        ]
-    )
-
-    expected = reconciler.Colorable(
-        "red",
+    out, err = capsys.readouterr()
+    golden(out)
+    assert reconciler.Colorable.get_plain_string(err) == (
         "Accounts found in reconciler cache with differing amounts "
-        "between previous balance and cleared balance from ledger.",
+        "between previous balance and cleared balance from ledger.\n"
     )
-
-    mock_handle_error.assert_called_once_with(expected)
 
 
 def test_reconciled_status_report_mismatch_return_value():
@@ -1243,17 +1213,16 @@ def test_reconciled_status(mock_get_accounts, mock_status_report, mock_ledger_ou
 
 
 @mock.patch.object(reconciler, "get_ledger_output")
-@mock.patch.object(reconciler, "print")
 @mock.patch.object(reconciler, "get_accounts_reconciled_data")
 def test_reconciled_status_no_previously_reconciled(
-    mock_get_accounts_reconciled_data, mock_print, mock_get_ledger_output
+    mock_get_accounts_reconciled_data, mock_get_ledger_output, capsys
 ):
     accounts = {"fu: bar": reconciler.ReconData("f: bar", "-", 0, 0)}
     mock_get_accounts_reconciled_data.return_value = accounts
 
     reconciler.reconciled_status()
 
-    mock_print.assert_called_once_with("No previously reconciled accounts found")
+    assert capsys.readouterr().out == "No previously reconciled accounts found\n"
     assert not mock_get_ledger_output.called
 
 
