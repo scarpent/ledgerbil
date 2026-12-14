@@ -8,8 +8,9 @@ The config file is found, in order of precedence, at:
 
 If none is found, built-in defaults are used, which is enough for
 sorting, the scheduler and most of the reconciler. The settings.py
-that ledgerbil used before isn't read anymore: if one is found and no
-ledgerbil.toml, ledgerbil stops and asks you to run convert-settings.
+that ledgerbil used before isn't read anymore: if one is found (even a
+broken symlink) and no ledgerbil.toml, ledgerbil stops and points to
+MIGRATING.md.
 
 Keys are case-insensitive and map to upper-case setting names.
 Relative paths are relative to ledger_dir, which itself defaults to
@@ -34,8 +35,9 @@ PATH_SETTINGS = (
     "RECONCILER_CACHE_FILE",
 )
 
-# Where settings lived before ledgerbil.toml; see legacy_settings.py
+# Where settings lived before ledgerbil.toml; see MIGRATING.md
 LEGACY_SETTINGS_FILE = Path(__file__).parent / "settings.py"
+MIGRATING_DOC = LEGACY_SETTINGS_FILE.parent.parent / "MIGRATING.md"
 
 account_aliases = {
     r"^a:": "assets:",
@@ -76,19 +78,25 @@ def find_config(start=None):
         if candidate.is_file():
             return candidate
 
-    config_home = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    candidate = Path(config_home) / "ledgerbil" / "config.toml"
+    candidate = user_config_file()
     if candidate.is_file():
         return candidate
 
     return None
 
 
+def user_config_file():
+    config_home = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(config_home) / "ledgerbil" / "config.toml"
+
+
 def load_config(path):
     path = Path(path).expanduser().resolve()
     with path.open("rb") as config_file:
         raw = tomllib.load(config_file)
-    return settings_from_config(raw, path.parent)
+    loaded = settings_from_config(raw, path.parent)
+    loaded.CONFIG_FILE = str(path)
+    return loaded
 
 
 def settings_from_config(raw, config_dir):
@@ -123,12 +131,11 @@ def get_settings():
 
 def check_legacy_settings():
     path = LEGACY_SETTINGS_FILE
-    if path.is_file():
+    if path.is_file() or path.is_symlink():
         raise SystemExit(
-            f"ledgerbil: settings have moved from {path} to {CONFIG_FILENAME}.\n"
-            f"Convert it with: main.py convert-settings -o "
-            f"<your ledger dir>/{CONFIG_FILENAME}\n"
-            f"(or set {CONFIG_ENV_VAR} to an existing {CONFIG_FILENAME})"
+            f"ledgerbil: settings have moved from {path} to {CONFIG_FILENAME}, "
+            f"and ledgerbil no longer reads settings.py.\n"
+            f"See {MIGRATING_DOC}"
         )
 
 
@@ -142,10 +149,21 @@ def get_setting(setting, default=None):
 
 def require_setting(setting):
     value = get_setting(setting)
-    if value is None:
+    if value is not None:
+        return value
+
+    current = get_settings()
+    if current is not None:
         raise SystemExit(
-            f"ledgerbil: {setting} is not configured. Create a {CONFIG_FILENAME} "
-            f"next to your ledger files (see sample/{CONFIG_FILENAME}), or set "
-            f"{CONFIG_ENV_VAR} to its path."
+            f"ledgerbil: {setting} is not set in {current.CONFIG_FILE} "
+            f"(see sample/{CONFIG_FILENAME})"
         )
-    return value
+    raise SystemExit(
+        f"ledgerbil: {setting} is not configured: no {CONFIG_FILENAME} found.\n"
+        f"ledgerbil looked for:\n"
+        f"  ${CONFIG_ENV_VAR} (not set)\n"
+        f"  {CONFIG_FILENAME} in {Path.cwd()} or a parent directory\n"
+        f"  {user_config_file()}\n"
+        f"Create one next to your ledger files (see sample/{CONFIG_FILENAME}).\n"
+        f"Used settings.py before? See {MIGRATING_DOC}"
+    )

@@ -7,7 +7,8 @@ Walk through what an existing user of the public ledgerbil goes through when
 ideally no ledger at first. Record each step's output in a notes file so the
 "before" and "after" can be diffed.
 
-This covers the branch as it stands after Phase 2 item 3 (the settings move)
+This covers the branch as it stands after Phase 2 item 3 (the settings move,
+with migration as a doc: `MIGRATING.md`)
 and the grid fix: commands still run as `python main.py ...`. Rerun it when
 Phase 2 is done, and add the `ledgerbil` command, the subcommands, and the
 deprecated legacy switches (section 5).
@@ -142,6 +143,11 @@ Check:
 - `requirements.txt`, `Dockerfile`, `settings.py.example` are gone;
   `uv.lock` and `sample/ledgerbil.toml` are new.
 
+From here on, follow [MIGRATING.md](../MIGRATING.md) the way a user would
+(its step 1 is the switch above). The sections below say what to check
+along the way, and also try the steps in the wrong order, because that's
+what the first run of this test did.
+
 ### 2a. Old settings are refused
 
 ```
@@ -149,19 +155,20 @@ uv run main.py inv
 ```
 
 Expected: no report. A message that settings have moved from
-`.../ledgerbil/settings.py` to `ledgerbil.toml`, how to convert, and exit
-code 1 (`echo $?`). Any command that reads settings does the same, e.g.
-`uv run main.py -R`.
+`.../ledgerbil/settings.py` to `ledgerbil.toml`, the full path to
+`MIGRATING.md`, and exit code 1 (`echo $?`). Any command that reads
+settings does the same, e.g. `uv run main.py -R`.
 
-### 2b. Convert
+### 2b. Convert (MIGRATING.md step 2)
 
 ```
-uv run main.py convert-settings            # prints the toml
-uv run main.py convert-settings -o ~/ledger-live/ledgerbil.toml
+uv run scripts/convert_settings.py         # prints the toml
+uv run scripts/convert_settings.py -o ~/ledger-live/ledgerbil.toml
 cat ~/ledger-live/ledgerbil.toml
 ```
 
-Check the file against your `settings.py`:
+The `-o` run says to see `MIGRATING.md`, and does not say to remove a
+file. Check the file against your `settings.py`:
 
 - no `ledger_dir` (the file sits in the ledger directory, its default)
 - `prices_file`, `portfolio_file`, `reconciler_cache_file` relative
@@ -173,7 +180,48 @@ Check the file against your `settings.py`:
 
 Running the `-o` command again refuses to overwrite the file.
 
-### 2c. Run from the live folder, then from anywhere
+Also write one by hand from MIGRATING.md's table (to a scratch path, e.g.
+`/tmp/by-hand.toml`), and check that it loads the same:
+`LEDGERBIL_CONFIG=/tmp/by-hand.toml uv run main.py inv` matches the
+`before` output. (Paths in it are relative to `/tmp` unless you set
+`ledger_dir = "~/ledger-live"`.)
+
+### 2c. The wrong order: remove the target first, from the clone
+
+Before MIGRATING.md step 3, in `~/ledgerbil`:
+
+```
+mv ~/ledger-live/settings.py ~/settings.py.bak   # the symlink now dangles
+uv run main.py inv
+```
+
+Expected: the 2a message again; the broken symlink still counts.
+
+```
+rm ledgerbil/settings.py
+uv run main.py inv
+```
+
+Expected: `LEDGER_FILES is not configured: no ledgerbil.toml found`,
+then the places ledgerbil looked (`$LEDGERBIL_CONFIG (not set)`,
+`ledgerbil.toml in .../ledgerbil or a parent directory`,
+`~/.config/ledgerbil/config.toml`) and the path to `MIGRATING.md`.
+
+```
+uv run main.py -f ~/ledger-live/journal.ledger -r cash   # then quit
+```
+
+Expected: it runs, on `~/.ledgerbil_reconciler_cache`, not
+`~/ledger-live/.reconciler_cache`: the case MIGRATING.md's warning
+describes. Put things back:
+
+```
+mv ~/settings.py.bak ~/ledger-live/settings.py
+ln -s ~/ledger-live/settings.py ledgerbil/settings.py
+rm -f ~/.ledgerbil_reconciler_cache
+```
+
+### 2d. Find the config (MIGRATING.md steps 3 and 4)
 
 ```
 cd ~/ledger-live
@@ -185,20 +233,25 @@ Expected: the report, found through `./ledgerbil.toml`, while the old
 
 ```
 cd ~
-uv run --project ~/ledgerbil ~/ledgerbil/main.py inv     # stop-and-convert message again
+uv run --project ~/ledgerbil ~/ledgerbil/main.py inv     # the 2a message again
 LEDGERBIL_CONFIG=~/ledger-live/ledgerbil.toml uv run --project ~/ledgerbil ~/ledgerbil/main.py inv
 mkdir -p ~/.config/ledgerbil
 ln -s ~/ledger-live/ledgerbil.toml ~/.config/ledgerbil/config.toml
 uv run --project ~/ledgerbil ~/ledgerbil/main.py inv     # works from anywhere
 ```
 
-Then remove the old symlink, as the README says:
+Then MIGRATING.md step 4:
 
 ```
 rm ~/ledgerbil/ledgerbil/settings.py
 ```
 
-### 2d. Compare outputs
+Then step 5 (`uv run main.py pass bal --depth 1` from the clone) works.
+To see the other error, comment out `ledger_files` in the toml: `pass`
+says `LEDGER_FILES is not set in .../ledger-live/ledgerbil.toml`. Put it
+back.
+
+### 2e. Compare outputs
 
 Rerun every command from 1e (`uv run main.py ...` in `~/ledgerbil`), save
 them as `~/after-<name>.txt`, and diff each pair. Expected differences:
@@ -206,7 +259,8 @@ them as `~/after-<name>.txt`, and diff each pair. Expected differences:
 - `grid expenses`: 2019 is `$50.00`, not `$80.00`, and the "Differing
   total" warning is gone (the grid double-count fix). Totals change to
   match.
-- `--help`: mentions `sample/ledgerbil.toml` and `convert-settings`.
+- `--help`: mentions `sample/ledgerbil.toml`. (`convert-settings` is not
+  a command; the converter is `scripts/convert_settings.py`.)
 - `-R` and the reconciler: same results. They use the cache at
   `reconciler_cache_file`, which still points at `~/ledger-live/.reconciler_cache`.
 
@@ -268,5 +322,7 @@ toml next to a journal, edit it, run from there.
   `schedule_file` defaults once those lines are uncommented.
 - `python main.py ...` still works (the shim), and `python -m ledgerbil`.
 - A `settings.py` left at the old `ledgerbil/settings.py` path after the src
-  move is still caught by the stop-and-convert check, and is still
-  `convert-settings`' default input.
+  move is still caught by the stop check (which still names the right
+  `MIGRATING.md` path), and is still `scripts/convert_settings.py`'s
+  default input.
+- `MIGRATING.md` covers the Phase 2 changes too.

@@ -110,7 +110,8 @@ users and contributors.
 ## Building/Running/Testing
 
 ledgerbil uses [uv](https://docs.astral.sh/uv/) and requires Python 3.13
-or newer:
+or newer. Upgrading an install that uses `ledgerbil/settings.py`? See
+[MIGRATING.md](MIGRATING.md).
 
 ```
 uv sync                 # create .venv with dependencies
@@ -601,18 +602,8 @@ ledgerbil looks for the file in this order:
 Without one, built-in defaults are enough for sorting, the scheduler and
 most of the reconciler.
 
-#### Moving from settings.py
-
-ledgerbil used to read its settings from `ledgerbil/settings.py`. It
-doesn't anymore, and if it finds that file and no `ledgerbil.toml`, it
-stops and asks you to convert it:
-
-```
-python main.py convert-settings -o ~/ledger/ledgerbil.toml
-```
-
-This writes the same settings to a new `ledgerbil.toml` (leave out `-o`
-to print it instead). Then you can delete `ledgerbil/settings.py`.
+If you used `ledgerbil/settings.py` before, see
+[MIGRATING.md](MIGRATING.md).
 
 [sample-config]: /sample/ledgerbil.toml
 

@@ -140,6 +140,7 @@ def test_load_config_paths_relative_to_config_dir(tmp_path):
         os.path.join(data_dir, "prices.db"),
     )
     assert loaded.INVESTMENT_DEFAULT_ACCOUNTS == "ira"
+    assert loaded.CONFIG_FILE == str(config.resolve())
 
 
 def test_load_config_ledger_dir_relative_and_absolute(tmp_path):
@@ -189,21 +190,50 @@ def test_get_settings_no_config_uses_defaults(no_config_env, monkeypatch):
     assert settings_getter.get_setting("DATE_FORMAT") == "%Y/%m/%d"
 
 
-def test_require_setting():
-    settings_getter.settings = MockSettings()
+def test_require_setting_missing_from_config(tmp_path):
+    config = write_config(tmp_path, 'date_format = "%Y-%m-%d"\n')
+    settings_getter.settings = settings_getter.load_config(config)
     assert settings_getter.require_setting("DATE_FORMAT") == "%Y-%m-%d"
-    with pytest.raises(SystemExit, match="LEDGER_DIR is not configured"):
-        settings_getter.require_setting("LEDGER_DIR")
+    with pytest.raises(SystemExit) as excinfo:
+        settings_getter.require_setting("LEDGER_FILES")
+    assert str(excinfo.value) == (
+        f"ledgerbil: LEDGER_FILES is not set in {config.resolve()} "
+        f"(see sample/ledgerbil.toml)"
+    )
 
 
-def test_get_settings_refuses_legacy_settings_py(no_config_env, monkeypatch):
+def test_require_setting_without_config(no_config_env, monkeypatch):
+    monkeypatch.setattr(settings_getter, "settings", settings_getter._NOT_LOADED)
+    with pytest.raises(SystemExit) as excinfo:
+        settings_getter.require_setting("LEDGER_FILES")
+    message = str(excinfo.value)
+    assert message.startswith(
+        "ledgerbil: LEDGER_FILES is not configured: no ledgerbil.toml found."
+    )
+    assert f"ledgerbil.toml in {no_config_env} or a parent directory" in message
+    assert str(no_config_env / "xdg" / "ledgerbil" / "config.toml") in message
+    assert str(settings_getter.MIGRATING_DOC) in message
+
+
+@pytest.mark.parametrize("broken_symlink", [False, True], ids=["file", "symlink"])
+def test_get_settings_refuses_legacy_settings_py(
+    no_config_env, monkeypatch, broken_symlink
+):
     legacy = no_config_env / "pkg" / "settings.py"
     legacy.parent.mkdir()
-    legacy.write_text("class Settings:\n    pass\n")
+    if broken_symlink:
+        legacy.symlink_to(no_config_env / "removed" / "settings.py")
+    else:
+        legacy.write_text("class Settings:\n    pass\n")
     monkeypatch.setattr(settings_getter, "settings", settings_getter._NOT_LOADED)
-    with pytest.raises(SystemExit, match="convert-settings") as excinfo:
+    with pytest.raises(SystemExit, match="no longer reads settings.py") as excinfo:
         settings_getter.get_setting("DATE_FORMAT")
     assert str(legacy) in str(excinfo.value)
+    assert str(settings_getter.MIGRATING_DOC) in str(excinfo.value)
+
+
+def test_migrating_doc_exists():
+    assert settings_getter.MIGRATING_DOC.is_file()
 
 
 def test_get_settings_toml_beats_legacy_settings_py(no_config_env, monkeypatch):

@@ -1,8 +1,12 @@
-"""convert-settings: turn the old settings.py into a ledgerbil.toml.
+#!/usr/bin/env python3
+"""Turn the old settings.py into a ledgerbil.toml.
 
 Before ledgerbil.toml, settings came from a Settings class in
 ledgerbil/settings.py (copied from settings.py.example). ledgerbil no
-longer reads that file; this converts it once.
+longer reads that file; this converts it once. See MIGRATING.md.
+
+Standalone on purpose: it doesn't import ledgerbil, so it keeps working
+however the package is laid out.
 """
 
 import argparse
@@ -14,7 +18,17 @@ from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 from textwrap import dedent
 
-from .settings_getter import CONFIG_ENV_VAR, LEGACY_SETTINGS_FILE, PATH_SETTINGS
+REPO_DIR = Path(__file__).resolve().parent.parent
+
+# Where settings lived before ledgerbil.toml
+LEGACY_SETTINGS_FILE = REPO_DIR / "ledgerbil" / "settings.py"
+
+# The settings that ledgerbil.toml reads relative to ledger_dir
+PATH_SETTINGS = (
+    "PRICES_FILE",
+    "PORTFOLIO_FILE",
+    "RECONCILER_CACHE_FILE",
+)
 
 # Written first, in this order; other settings follow alphabetically.
 LEADING_KEYS = (
@@ -43,7 +57,14 @@ def load_legacy_settings(path):
     """Return the settings in a settings.py, as a dict of upper-case names."""
     loader = SourceFileLoader("ledgerbil_legacy_settings", str(path))
     module = module_from_spec(spec_from_loader(loader.name, loader))
-    loader.exec_module(module)
+    # Importing would leave a __pycache__ next to settings.py, which is
+    # usually in the user's ledger directory.
+    dont_write_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = dont_write_bytecode
     legacy = module.Settings()
     return {
         name: getattr(legacy, name)
@@ -139,13 +160,13 @@ def to_toml(values, source):
 
 
 def get_args(args):
-    description = dedent(f"""\
+    description = dedent("""\
         Convert the settings.py that ledgerbil used to read into a
-        ledgerbil.toml. Keep ledgerbil.toml with your ledger files, or set
-        {CONFIG_ENV_VAR} to its path; see sample/ledgerbil.toml.
+        ledgerbil.toml. Put ledgerbil.toml with your ledger files; see
+        MIGRATING.md for how ledgerbil finds it.
     """)
     parser = argparse.ArgumentParser(
-        prog="ledgerbil/main.py convert-settings",
+        prog="scripts/convert_settings.py",
         description=description,
         formatter_class=(
             lambda prog: argparse.RawDescriptionHelpFormatter(
@@ -170,7 +191,7 @@ def get_args(args):
 
 
 def main(argv=None):
-    args = get_args(argv or [])
+    args = get_args(sys.argv[1:] if argv is None else argv)
     source = Path(args.settings).expanduser().resolve()
     if not source.is_file():
         print(f"ledgerbil: settings file not found: {source}", file=sys.stderr)
@@ -192,6 +213,10 @@ def main(argv=None):
 
     if output:
         output.write_text(text, encoding="utf-8")
-        print(f"Wrote {output}; you can remove {source} now", file=sys.stderr)
+        print(f"Wrote {output}; see MIGRATING.md for what's next", file=sys.stderr)
     else:
         print(text, end="")
+
+
+if __name__ == "__main__":
+    sys.exit(main())  # pragma: no cover

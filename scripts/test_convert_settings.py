@@ -1,13 +1,15 @@
 import os
+import sys
 import tomllib
 from pathlib import Path
 from textwrap import dedent, indent
 
 import pytest
 
-from .. import legacy_settings, settings_getter
+import convert_settings
+from ledgerbil import settings_getter
 
-REPO = Path(__file__).parents[2]
+REPO = Path(__file__).resolve().parents[1]
 SAMPLE_CONFIG = REPO / "sample" / "ledgerbil.toml"
 
 
@@ -19,8 +21,8 @@ def write_settings(directory, body):
 
 def converted_settings(path):
     """Convert settings.py at path and load the result as ledgerbil does."""
-    values = legacy_settings.convert(legacy_settings.load_legacy_settings(path))
-    text = legacy_settings.to_toml(values, path)
+    values = convert_settings.convert(convert_settings.load_legacy_settings(path))
+    text = convert_settings.to_toml(values, path)
     return settings_getter.settings_from_config(tomllib.loads(text), path.parent)
 
 
@@ -73,13 +75,14 @@ def example(tmp_path):
 def test_example_converts_to_the_sample_config(example, tmp_path, capsys):
     output = tmp_path / "out" / "ledgerbil.toml"
     output.parent.mkdir()
-    assert legacy_settings.main([str(example), "-o", str(output)]) is None
+    assert convert_settings.main([str(example), "-o", str(output)]) is None
     assert f"Wrote {output}" in capsys.readouterr().err
 
     converted = settings_getter.load_config(output)
     sample = settings_getter.load_config(SAMPLE_CONFIG)
     # journal_file and schedule_file are new; settings.py never had them
     del sample.JOURNAL_FILE, sample.SCHEDULE_FILE
+    del converted.CONFIG_FILE, sample.CONFIG_FILE
     names = set(vars(converted)) | set(vars(sample)) | set(settings_getter.defaults)
 
     def effective(loaded, name):
@@ -103,7 +106,7 @@ def test_output_beside_ledger_files_leaves_out_ledger_dir(tmp_path, capsys):
         """,
     )
     output = ledger_dir / "ledgerbil.toml"
-    legacy_settings.main([str(settings_py), "-o", str(output)])
+    convert_settings.main([str(settings_py), "-o", str(output)])
 
     expected = dedent(f"""\
         # ledgerbil config, converted from {settings_py.resolve()}
@@ -119,28 +122,39 @@ def test_output_beside_ledger_files_leaves_out_ledger_dir(tmp_path, capsys):
         ]
 
         """)
-    assert output.read_text() == expected + legacy_settings.NEW_SETTINGS_NOTE
+    assert output.read_text() == expected + convert_settings.NEW_SETTINGS_NOTE
+
+
+def test_leaves_no_pycache(example, tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    convert_settings.load_legacy_settings(example)
+    assert not (tmp_path / "__pycache__").exists()
+    assert sys.dont_write_bytecode is False
 
 
 def test_prints_to_stdout(example, capsys):
-    legacy_settings.main([str(example)])
+    convert_settings.main([str(example)])
     out = capsys.readouterr().out
     assert out.startswith(f"# ledgerbil config, converted from {example}\n")
     assert f'ledger_dir = "{REPO / "sample"}"\n' in out
     assert '\n[account_aliases]\n"^a:" = "assets:"\n' in out
 
 
-def test_main_py_dispatches_and_returns_exit_code(tmp_path, capsys):
-    import main
-
-    assert main.main(["convert-settings", str(tmp_path / "nope.py")]) == 1
+def test_settings_file_not_found(tmp_path, capsys):
+    assert convert_settings.main([str(tmp_path / "nope.py")]) == 1
     assert "settings file not found" in capsys.readouterr().err
+
+
+def test_default_input_is_the_old_settings_path():
+    assert convert_settings.get_args([]).settings == str(
+        REPO / "ledgerbil" / "settings.py"
+    )
 
 
 def test_won_t_overwrite(example, tmp_path, capsys):
     output = tmp_path / "ledgerbil.toml"
     output.write_text("keep me")
-    assert legacy_settings.main([str(example), "-o", str(output)]) == 1
+    assert convert_settings.main([str(example), "-o", str(output)]) == 1
     assert "won't overwrite" in capsys.readouterr().err
     assert output.read_text() == "keep me"
 
@@ -190,7 +204,8 @@ def test_paths_outside_ledger_dir_stay_absolute(tmp_path):
         RECONCILER_CACHE_FILE = "~/.cache_file"
         """,
     )
-    values = legacy_settings.convert(legacy_settings.load_legacy_settings(settings_py))
+    legacy = convert_settings.load_legacy_settings(settings_py)
+    values = convert_settings.convert(legacy)
     assert values["PORTFOLIO_FILE"] == str(tmp_path / "elsewhere" / "portfolio.json")
     assert values["RECONCILER_CACHE_FILE"] == os.path.expanduser("~/.cache_file")
 
@@ -237,6 +252,6 @@ def test_other_value_types(tmp_path):
 def test_conversion_errors(tmp_path, capsys, body, message):
     settings_py = write_settings(tmp_path, body)
     output = tmp_path / "ledgerbil.toml"
-    assert legacy_settings.main([str(settings_py), "-o", str(output)]) == 1
+    assert convert_settings.main([str(settings_py), "-o", str(output)]) == 1
     assert message in capsys.readouterr().err
     assert not output.exists()

@@ -39,4 +39,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["yaml_tmlanguage_helper"]
+known-first-party = ["convert_settings", "yaml_tmlanguage_helper"]

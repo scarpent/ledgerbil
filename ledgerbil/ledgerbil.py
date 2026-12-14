@@ -71,7 +71,6 @@ def get_args(args):
     scripts_description = dedent(f"""\
         other commands (run with -h to see command help):
             {program}
-                convert-settings        legacy settings.py to ledgerbil.toml
                 grid                    ledger reports in year/month tables
                 investments (or inv)    nicer view of shares and dollars
                 pass                    passthrough to ledger

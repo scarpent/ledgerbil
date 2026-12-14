@@ -74,15 +74,16 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
    - **Watch:** a user's untracked `ledgerbil/settings.py` stays at the old
      path when the package moves. Point `LEGACY_SETTINGS_FILE` at the repo
      root's `ledgerbil/settings.py`, not `src/ledgerbil/settings.py`, so the
-     stop-and-convert check and `convert-settings`' default still find it.
+     stop check still finds it, and fix `MIGRATING_DOC` (it's derived from
+     `LEGACY_SETTINGS_FILE`). `scripts/convert_settings.py` doesn't import
+     ledgerbil and computes its own default path, so it needs no change.
    - Don't `uv tool install` the public repo on a machine that has the
      private one installed: both are a `ledgerbil` command from a
      `ledgerbil` package, and the second install replaces the first.
      `uv run` inside each repo is fine (separate `.venv`s).
 2. **argparse subcommands** — one parser from `__main__.get_parser()`:
    `reconcile` (with `--status`), `sort`, `schedule` (with `--next-date`),
-   `grid`, `investments` (`inv`), `pass`, `portfolio` (`port`),
-   `convert-settings`; a unified `--help` and a global `--config PATH`
+   `grid`, `investments` (`inv`), `pass`, `portfolio` (`port`); a unified `--help` and a global `--config PATH`
    (ahead of `$LEDGERBIL_CONFIG`). Each module exposes `add_parser` / `run`.
    `reconcile` / `sort` / `schedule` default `-f` to `journal_file` and
    `SCHEDULE_FILE` to `schedule_file` (private `35951ca`).
@@ -96,11 +97,23 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
    `settings.py.example`; a root `conftest.py` runs every test against the
    sample config (private `d7be571`, `05e849b`).
    - Decided: **no runtime fallback** to `settings.py`. If ledgerbil finds
-     one and no `ledgerbil.toml`, it stops and says to run
-     `main.py convert-settings [-o FILE]` (`legacy_settings.py`), which
-     writes the same settings as a toml (`LEDGER_COMMAND` → `ledger_args`,
-     paths relative to `ledger_dir`). That command is the only code that
-     reads `settings.py`.
+     one (or a broken symlink) and no `ledgerbil.toml`, it stops and points
+     to `MIGRATING.md`.
+   - Decided (after the first manual migration test): **migration is a
+     doc, not a command.** Few people use the public repo, so the upgrade
+     is mostly manual: root `MIGRATING.md` (warning first, then five steps:
+     update with uv, create the toml, link it from `~/.config`, remove
+     `ledgerbil/settings.py`, check), linked from the README. The converter
+     is an optional standalone script, `scripts/convert_settings.py`
+     (`LEDGER_COMMAND` → `ledger_args`, paths relative to `ledger_dir`), not
+     a subcommand; it's the only code that reads `settings.py`. When no
+     config is found, `require_setting` lists where ledgerbil looked and
+     points to `MIGRATING.md`; when a config is found, it names the file.
+     The first test showed why: the converter said to remove the symlink's
+     target, the dangling link then hid the stop check, and the generic
+     "not configured" message didn't say the toml wasn't found.
+   - Phase 2 adds its own breaking changes (subcommands, deprecated
+     switches); add a section for them to `MIGRATING.md`.
    - `main.py` now passes on the other commands' exit codes.
 
 ## Phase 3 — test modernization
