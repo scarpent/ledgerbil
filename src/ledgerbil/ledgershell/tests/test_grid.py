@@ -7,7 +7,6 @@ import pytest
 
 from ... import settings_getter
 from ...colorable import Colorable
-from ...tests.helpers import OutputFileTester
 from .. import grid
 
 
@@ -811,9 +810,15 @@ def test_get_flat_report():
         [26.52, -9595.26, -9568.74, grid.EMPTY_VALUE],
     ]
     report = grid.get_flat_report(rows)
-    helper = OutputFileTester("test_grid_flat_report")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    assert Colorable.get_plain_string(report) == (
+        "         lemon          lime         Total\n"
+        "        $ 2.65      $ 500.10      $ 502.75  expenses: widgets\n"
+        "       $ 17.37       $ 28.19       $ 45.56  expenses: car: gas\n"
+        "        $ 6.50        $ 0.00        $ 6.50  expenses: car: maintenance\n"
+        "        $ 0.00  $ -10,123.55  $ -10,123.55  expenses: unicorns\n"
+        "  ------------  ------------  ------------\n"
+        "       $ 26.52   $ -9,595.26   $ -9,568.74\n"
+    )
 
 
 def test_get_flat_report_networth():

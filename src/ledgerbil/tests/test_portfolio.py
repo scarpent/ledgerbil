@@ -6,7 +6,6 @@ import pytest
 from .. import portfolio, settings_getter
 from ..colorable import Colorable
 from ..ledgerbilexceptions import LdgPortfolioError
-from .helpers import OutputFileTester
 
 
 class MockSettings:
@@ -178,23 +177,19 @@ def test_get_portfolio_report_performance(mock_get_data, mock_get_perf):
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
-def test_get_portfolio_report_history(mock_get_data):
+def test_get_portfolio_report_history(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "idx", "--history"])
     report = portfolio.get_portfolio_report(args)
-    helper = OutputFileTester("test_portfolio_report_history")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
-def test_get_portfolio_report_list(mock_get_data):
+def test_get_portfolio_report_list(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "401k", "--list"])
     report = portfolio.get_portfolio_report(args)
-    helper = OutputFileTester("test_portfolio_report_list")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
@@ -202,19 +197,21 @@ def test_get_portfolio_report_list_account_limited(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "idx$", "--list"])
     report = portfolio.get_portfolio_report(args)
-    helper = OutputFileTester("test_portfolio_report_list_accounts")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    assert Colorable.get_plain_string(report) == (
+        "401k: big co 500 idx                        401k flurb large\n"
+        "401k: bonds idx                             401k bonds flurb\n"
+        "\n"
+        "2 accounts\n"
+        "401k bonds flurb large"
+    )
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
-def test_get_portfolio_report_compare_accounts(mock_get_data):
+def test_get_portfolio_report_compare_accounts(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "401k", "--compare"])
     report = portfolio.get_portfolio_report(args)
-    helper = OutputFileTester("test_portfolio_report_compare_accounts")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
@@ -238,24 +235,20 @@ def test_get_portfolio_report_compare_accounts_no_current_value(mock_get_data):
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
-def test_get_portfolio_report_compare_labels(mock_get_data):
+def test_get_portfolio_report_compare_labels(mock_get_data, golden):
     """this also tests that if a label has no years, it will be ignored"""
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--labels", "401k smactive", "--compare"])
     report = portfolio.get_portfolio_report(args)
-    helper = OutputFileTester("test_portfolio_report_compare_labels")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
-def test_get_portfolio_report_compare_labels_account_only(mock_get_data):
+def test_get_portfolio_report_compare_labels_account_only(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--labels", "401k smactive", "--compare-accounts"])
     report = portfolio.get_portfolio_report(args)
-    helper = OutputFileTester("test_portfolio_report_compare_labels_account_only")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 @mock.patch(__name__ + ".portfolio.get_portfolio_data")
@@ -368,37 +361,33 @@ def test_get_portfolio_data():
     m.assert_called_once_with("abcd", "r", encoding="utf-8")
 
 
-def test_get_account_history():
+def test_get_account_history(golden):
     history = portfolio.get_account_history(portfolio_data[BIG_CO])
-    helper = OutputFileTester("test_portfolio_account_history")
-    helper.save_out_file(history)
-    helper.assert_out_equals_expected()
+    golden(history)
 
 
 def test_get_account_history_no_labels_no_years():
     history = portfolio.get_account_history(portfolio_data[BONDS_2])
-    helper = OutputFileTester("test_portfolio_account_history_empty")
-    helper.save_out_file(history)
-    helper.assert_out_equals_expected()
+    assert Colorable.get_plain_string(history) == "401k: bonds idx 2\n"
 
 
 def test_get_account_history_long_name_no_years():
     history = portfolio.get_account_history(portfolio_data[BIG_NAME])
-    helper = OutputFileTester("test_portfolio_account_history_empty_long")
-    helper.save_out_file(history)
-    helper.assert_out_equals_expected()
+    assert Colorable.get_plain_string(history) == (
+        "401k: long account name that goes on...\n"
+        + " " * 36
+        + "labels: 401k, active, flurb, intl, smactive"
+    )
 
 
-def test_get_account_history_one_year():
+def test_get_account_history_one_year(golden):
     account = {
         "account": "assets: 401k: bonds idx",
         "labels": [],
         "years": {"2016": {"price": 119.76, "shares": 3750.9, "contributions": 750}},
     }
     history = portfolio.get_account_history(account)
-    helper = OutputFileTester("test_portfolio_account_history_one_year")
-    helper.save_out_file(history)
-    helper.assert_out_equals_expected()
+    golden(history)
 
 
 def test_get_yearly_combined_accounts_single_account():
@@ -602,7 +591,7 @@ def test_get_performance_report_column_headers(test_input, expected):
     assert Colorable.get_plain_string(actual) == expected
 
 
-def test_get_performance_report_years_eleven_years():
+def test_get_performance_report_years_eleven_years(golden):
     totals = {
         2013: {"contributions": 100, "transfers": 500, "value": 625},
         2014: {"contributions": 200, "transfers": 0.50, "value": 875},
@@ -618,12 +607,10 @@ def test_get_performance_report_years_eleven_years():
     }
     years = portfolio.get_yearly_with_gains(totals)
     report = portfolio.get_performance_report_years(years)
-    helper = OutputFileTester("test_portfolio_perf_report_years_eleven_years")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
-def test_get_performance_report():
+def test_get_performance_report(golden):
     accounts = [
         {
             "account": "the account name",
@@ -640,9 +627,7 @@ def test_get_performance_report():
     ]
     included_years = {2015}
     report = portfolio.get_performance_report(accounts, included_years)
-    helper = OutputFileTester("test_portfolio_performance_report")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 comp_headers = "        value    %     gain val  yr    all %    1yr %"

@@ -7,7 +7,6 @@ import pytest
 from ... import settings_getter
 from ...colorable import Colorable
 from ...tests import filetester as FT
-from ...tests.helpers import OutputFileTester
 from .. import grid
 
 pytestmark = pytest.mark.ledger
@@ -31,30 +30,24 @@ def setup_function():
     settings_getter.settings = MockSettings()
 
 
-def test_get_grid_report_flat_report_expenses():
+def test_get_grid_report_flat_report_expenses(golden):
     args, ledger_args = grid.get_args(["expenses", "--sort", "row", "--transpose"])
     report = grid.get_grid_report(args, ledger_args)
-    helper = OutputFileTester("test_grid_end_to_end_flat_expenses")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
-def test_get_grid_report_flat_report_transposed():
+def test_get_grid_report_flat_report_transposed(golden):
     args, ledger_args = grid.get_args(["food"])
     report = grid.get_grid_report(args, ledger_args)
-    helper = OutputFileTester("test_grid_end_to_end_flat_transposed")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
-def test_get_grid_report_flat_report_expenses_monthly():
+def test_get_grid_report_flat_report_expenses_monthly(golden):
     args, ledger_args = grid.get_args(
         ["expenses", "--sort", "row", "--month", "--transpose"]
     )
     report = grid.get_grid_report(args, ledger_args)
-    helper = OutputFileTester("test_grid_end_to_end_flat_monthly_expenses")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    golden(report)
 
 
 def test_get_grid_report_flat_report_single_column():
@@ -117,17 +110,41 @@ def test_get_grid_report_flat_report_single_row_and_column():
 def test_get_grid_report_flat_report_payees():
     args, ledger_args = grid.get_args(["--payees", "expenses", "--transpose"])
     report = grid.get_grid_report(args, ledger_args)
-    helper = OutputFileTester("test_grid_end_to_end_flat_payees")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    assert Colorable.get_plain_string(report) == (
+        "          2017          2018         Total\n"
+        "      $ 690.66        $ 0.00      $ 690.66  johnny paycheck\n"
+        "       $ 44.63       $ 57.40      $ 102.03  food and stuff\n"
+        "        $ 0.00       $ 42.17       $ 42.17  jurassic fork\n"
+        "        $ 0.00       $ 23.87       $ 23.87  gas n go\n"
+        "  ------------  ------------  ------------\n"
+        "      $ 735.29      $ 123.44      $ 858.73\n"
+    )
 
 
 def test_get_grid_report_csv_report_all():
     args, ledger_args = grid.get_args(["--csv", "--transpose"])
     report = grid.get_grid_report(args, ledger_args)
-    helper = OutputFileTester("test_grid_end_to_end_csv_all")
-    helper.save_out_file(report)
-    helper.assert_out_equals_expected()
+    assert Colorable.get_plain_string(report) == (
+        ",2017,2018,Total\n"
+        "assets: checking,1241.67,0,1241.67\n"
+        "expenses: healthcare: medical insurance,231.89,0,231.89\n"
+        "assets: 401k: cash,189.0,0,189.0\n"
+        "expenses: taxes: federal,171.46,0,171.46\n"
+        "expenses: taxes: social security,130.2,0,130.2\n"
+        "expenses: taxes: state,126.66,0,126.66\n"
+        "expenses: food: groceries,34.63,57.4,92.03\n"
+        "expenses: food: dining out,0,42.17,42.17\n"
+        "assets: fsa,41.67,0,41.67\n"
+        "expenses: taxes: medicare,30.45,0,30.45\n"
+        "expenses: car: gas,0,17.37,17.37\n"
+        "expenses: home: stuff: in,10.0,0,10.0\n"
+        "expenses: car: maintenance,0,6.5,6.5\n"
+        "assets: checking out,-11.76,0,-11.76\n"
+        "i: wages: employer match,-63.0,0,-63.0\n"
+        "liabilities: credit card: mega,-32.87,-123.44,-156.31\n"
+        "i: wages: gross pay,-2100.0,0,-2100.0\n"
+        "Total,0.0,0.0,0.0\n"
+    )
 
 
 def test_get_grid_report_csv_report_transposed():

@@ -8,6 +8,10 @@ Tests run against `sample/ledgerbil.toml` (see the autouse `sample_settings`
 fixture in the top-level `conftest.py`), never a real config. Coverage must
 stay at 100% (branch).
 
+Long expected output lives in `golden/<test module>/<test name>.txt` files
+beside the tests (the `golden` fixture). When output changes on purpose, run
+`uv run pytest --update-golden` and review the result with `git diff`.
+
 Tests marked `ledger` or `git` run those commands and are skipped if the
 command isn't installed.
 

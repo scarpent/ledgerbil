@@ -12,7 +12,7 @@ from ..ledgerbilexceptions import LdgReconcilerError
 from ..ledgerfile import LedgerFile
 from ..reconciler import Reconciler, run_reconciler
 from . import filetester as FT
-from .helpers import OutputFileTesterStdout, Redirector
+from .helpers import Redirector
 
 # explicit format: this runs at import, before conftest's settings fixture
 next_week = util.get_date_string(date.today() + relativedelta(weeks=1), "%Y/%m/%d")
@@ -659,268 +659,240 @@ def test_finish_balancing_with_errors():
     assert payees == ({"two", "two pt five", "three"})
 
 
-class MockInput(TestCase):
+@pytest.fixture
+def reconciler_input(monkeypatch):
+    """Answer the reconciler's prompts: reconciler_input("2016/10/30", "-30").
+
+    Each prompt and answer is echoed, as at a terminal. Fails on a prompt
+    with no answer left, or answers left over at the end.
+    """
     responses = []
 
-    def mock_input(self, prompt):
-        assert self.responses
-        response = self.responses.pop(0)
-        print((prompt + response))
+    def fake_input(prompt):
+        assert responses, f"no response for prompt: {prompt}"
+        response = responses.pop(0)
+        print(prompt + response)
         return response
 
-    def setUp(self):
-        super().setUp()
-        self.save_input = input
-        reconciler.input = self.mock_input
+    monkeypatch.setattr(reconciler, "input", fake_input, raising=False)
 
-    def tearDown(self):
-        super().tearDown()
-        reconciler.input = self.save_input
+    def respond(*answers):
+        responses.extend(answers)
 
-
-class StatementAndFinishTests(MockInput, OutputFileTesterStdout):
-    def setUp(self):
-        super().setUp()
-
-        class FixedDate(date):  # monkey patch date
-            @classmethod
-            def today(cls):
-                return cls(2016, 10, 27)
-
-        reconciler.date = FixedDate
-        settings_getter.settings = MockSettings()
-
-    def tearDown(self):
-        super().tearDown()
-        reconciler.date = date
-
-    teststmt = dedent("""\
-        2016/10/26 one
-            e: blurg
-            a: cash         $-10
-
-        2016/10/29 two
-            e: blurgerber
-            a: cash         $-20
-        """)
-
-    testfinish = dedent("""
-        2016/10/26 one
-            e: blurg
-          * a: cash         $-10
-
-        2016/10/29 two
-            e: blurgerber
-          * a: cash         $-20
-        """)
-
-    teststmt_shares = dedent("""\
-        2016/10/26 banana
-            a: 401k: big co 500 idx     0.123456 abcdx @   $81.89
-            i: investment: yargle
-
-        2016/10/27 sweet potato
-            a: 401k: big co 500 idx        2.111 abcdx @   $82.13
-            i: investment: yargle
-        """)
-
-    teststmt_shares_finish = dedent("""\
-        2016/10/26 banana
-          * a: 401k: big co 500 idx     0.123456 abcdx @   $81.89
-            i: investment: yargle
-
-        2016/10/27 sweet potato
-          * a: 401k: big co 500 idx        2.111 abcdx @   $82.13
-            i: investment: yargle
-        """)
-
-    def test_setting_statement_date_and_balance(self):
-        self.init_test("test_statement_stuff")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        # errors and no change
-        self.responses = ["blurg", "", "abc", ""]
-        recon.do_statement("")
-        # new settings
-        self.responses = ["2016/10/30", "1,234"]
-        recon.do_statement("")
-        # use $ symbol, no change
-        self.responses = ["2016/10/30", "$1,234"]
-        recon.do_statement("")
-
-        self.conclude_test()
-
-    def test_setting_statement_shares(self):
-        self.init_test("test_statement_stuff_for_shares")
-
-        with FT.temp_file(self.teststmt_shares) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "big co")])
-
-        self.responses = ["2016/10/30", "0.1234567"]
-        recon.do_statement("")
-        # so we can verify rounding on the balance prompt
-        self.responses = ["2016/10/30", "2.234456"]
-        recon.do_statement("")
-
-        self.conclude_test()
-
-    def test_cancel_statement(self):
-        self.init_test("test_cancel_statement_stuff")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.responses = ["2016/10/27", "50"]
-        recon.do_statement("")
-        self.responses = ["cAnCeL"]
-        recon.do_statement("")
-        assert recon.ending_balance is None
-        print("<<< test: restart >>>")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        assert recon.ending_balance is None
-        self.responses = ["2016/10/28", "40"]
-        recon.do_statement("")
-        self.responses = ["2016/10/28", "cancel"]
-        recon.do_statement("")
-        assert recon.ending_balance is None
-
-    def test_cancel_statement_no_previous_ending(self):
-        self.init_test("test_cancel_statement_stuff_no_previous")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.responses = ["cAnCeL"]
-        recon.do_statement("")
-
-    def test_finish(self):
-        self.init_test("test_reconcile_finish")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-            self.responses = ["2016/10/30", "-30"]
-            recon.do_statement("")
-            recon.do_mark("1 2")
-            recon.do_finish("")
-
-        self.conclude_test()
-
-    def test_finish_not_all_cleared(self):
-        self.init_test("test_reconcile_finish_not_all_cleared")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-            self.responses = ["2016/10/30", "-20"]
-            recon.do_statement("")
-            recon.do_mark("2")
-            recon.do_finish("")
-
-        self.conclude_test()
-
-    def test_finish_and_start_again(self):
-        self.init_test("test_reconcile_finish_and_start_again")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-            self.responses = ["2016/10/30", "-30"]
-            recon.do_statement("")
-            recon.do_mark("1 2")
-            recon.do_finish("")
-
-        print("<<< test: reconcile again >>>")
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-            self.responses = ["2016/10/30", "-30"]
-            recon.do_statement("")
-            recon.do_quit("")
-
-        # To verify that previous_ entries remain
-        print("<<< test: restart >>>")
-        with FT.temp_file(self.testfinish) as tempfilename:
-            Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.conclude_test()
-
-    def test_caching_with_quit(self):
-        self.cache_test(do_quit=True)
-
-    def test_caching_without_quit(self):
-        """same results if we don't quit"""
-        self.cache_test(do_quit=False)
-
-    def cache_test(self, do_quit=True):
-        self.init_test("test_reconciler_caching")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.responses = ["2030/03/30", "-30"]
-        recon.do_statement("")
-        if do_quit:
-            recon.do_quit("")
-        print("<<< test: restart >>>")
-
-        with FT.temp_file(self.teststmt) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "cash")])
-            recon.do_mark("1 2")
-            recon.do_finish("")
-
-        if do_quit:
-            recon.do_quit("")
-        print("<<< test: restart >>>")
-
-        with FT.temp_file(self.testfinish) as tempfilename:
-            Reconciler([LedgerFile(tempfilename, "cash")])
-
-        self.conclude_test()
-
-    def test_cache_with_shares(self):
-        """The reconciler relies on open transactions to determine if we're
-        reconciling dollars or shares. This test confirms that shares =
-        true/false is stored in cache and that statement info is shown
-        correctly when there are no open transactions. (Both when first
-        finishing and when next reconciling this account.)"""
-        self.init_test("test_reconciler_caching_with_shares")
-
-        with FT.temp_file(self.teststmt_shares) as tempfilename:
-            recon = Reconciler([LedgerFile(tempfilename, "big")])
-
-            self.responses = ["2030/03/30", "2.234456"]
-            recon.do_statement("")
-            recon.do_mark("1 2")
-            recon.do_finish("")
-
-        print("<<< test: restart >>>")
-        with FT.temp_file(self.teststmt_shares_finish) as tempfile:
-            recon = Reconciler([LedgerFile(tempfile, "big")])
-
-        self.conclude_test()
+    yield respond
+    assert not responses, f"unused responses: {responses}"
 
 
-class ResponseTests(MockInput, Redirector):
-    def test_get_response_with_none(self):
-        """None should be preserved for no response"""
-        self.responses = [""]
-        assert Reconciler.get_response("prompt", None) is None
-        self.responses = [""]
-        assert Reconciler.get_response("prompt", "") == ""
+@pytest.fixture
+def statement_today(monkeypatch):
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2016, 10, 27)
 
-    def test_get_response(self):
-        self.responses = [""]
-        actual = Reconciler.get_response("prompt", "preserve old value")
-        assert actual == "preserve old value"
-        self.responses = ["new value"]
-        actual = Reconciler.get_response("prompt", "old value")
-        assert actual == "new value"
+    monkeypatch.setattr(reconciler, "date", FixedDate)
+
+
+STATEMENT = """\
+    2016/10/26 one
+        e: blurg
+        a: cash         $-10
+
+    2016/10/29 two
+        e: blurgerber
+        a: cash         $-20
+    """
+
+STATEMENT_FINISHED = """
+    2016/10/26 one
+        e: blurg
+      * a: cash         $-10
+
+    2016/10/29 two
+        e: blurgerber
+      * a: cash         $-20
+    """
+
+STATEMENT_SHARES = """\
+    2016/10/26 banana
+        a: 401k: big co 500 idx     0.123456 abcdx @   $81.89
+        i: investment: yargle
+
+    2016/10/27 sweet potato
+        a: 401k: big co 500 idx        2.111 abcdx @   $82.13
+        i: investment: yargle
+    """
+
+STATEMENT_SHARES_FINISHED = """\
+    2016/10/26 banana
+      * a: 401k: big co 500 idx     0.123456 abcdx @   $81.89
+        i: investment: yargle
+
+    2016/10/27 sweet potato
+      * a: 401k: big co 500 idx        2.111 abcdx @   $82.13
+        i: investment: yargle
+    """
+
+statement_tests = pytest.mark.usefixtures("statement_today")
+
+
+@statement_tests
+def test_setting_statement_date_and_balance(
+    ledger_file, reconciler_input, capsys, golden
+):
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+
+    # errors and no change
+    reconciler_input("blurg", "", "abc", "")
+    recon.do_statement("")
+    # new settings
+    reconciler_input("2016/10/30", "1,234")
+    recon.do_statement("")
+    # use $ symbol, no change
+    reconciler_input("2016/10/30", "$1,234")
+    recon.do_statement("")
+
+    golden(capsys.readouterr().out)
+
+
+@statement_tests
+def test_setting_statement_shares(ledger_file, reconciler_input, capsys, golden):
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT_SHARES), "big co")])
+
+    reconciler_input("2016/10/30", "0.1234567")
+    recon.do_statement("")
+    # so we can verify rounding on the balance prompt
+    reconciler_input("2016/10/30", "2.234456")
+    recon.do_statement("")
+
+    golden(capsys.readouterr().out)
+
+
+@statement_tests
+def test_cancel_statement(ledger_file, reconciler_input):
+    journal = ledger_file(STATEMENT)
+    recon = Reconciler([LedgerFile(journal, "cash")])
+    reconciler_input("2016/10/27", "50")
+    recon.do_statement("")
+    reconciler_input("cAnCeL")
+    recon.do_statement("")
+    assert recon.ending_balance is None
+
+    # restart
+    recon = Reconciler([LedgerFile(journal, "cash")])
+    assert recon.ending_balance is None
+    reconciler_input("2016/10/28", "40")
+    recon.do_statement("")
+    reconciler_input("2016/10/28", "cancel")
+    recon.do_statement("")
+    assert recon.ending_balance is None
+
+
+@statement_tests
+def test_cancel_statement_no_previous_ending(ledger_file, reconciler_input):
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    reconciler_input("cAnCeL")
+    recon.do_statement("")
+    assert recon.ending_balance is None
+
+
+@statement_tests
+def test_finish(ledger_file, reconciler_input, capsys, golden):
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    reconciler_input("2016/10/30", "-30")
+    recon.do_statement("")
+    recon.do_mark("1 2")
+    recon.do_finish("")
+
+    golden(capsys.readouterr().out)
+
+
+@statement_tests
+def test_finish_not_all_cleared(ledger_file, reconciler_input, capsys, golden):
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    reconciler_input("2016/10/30", "-20")
+    recon.do_statement("")
+    recon.do_mark("2")
+    recon.do_finish("")
+
+    golden(capsys.readouterr().out)
+
+
+@statement_tests
+def test_finish_and_start_again(ledger_file, reconciler_input, capsys, golden):
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    reconciler_input("2016/10/30", "-30")
+    recon.do_statement("")
+    recon.do_mark("1 2")
+    recon.do_finish("")
+
+    print("<<< test: reconcile again >>>")
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    reconciler_input("2016/10/30", "-30")
+    recon.do_statement("")
+    recon.do_quit("")
+
+    # To verify that previous_ entries remain
+    print("<<< test: restart >>>")
+    Reconciler([LedgerFile(ledger_file(STATEMENT_FINISHED), "cash")])
+
+    golden(capsys.readouterr().out)
+
+
+@statement_tests
+@pytest.mark.parametrize("do_quit", [True, False], ids=["quit", "no quit"])
+def test_caching(ledger_file, reconciler_input, capsys, golden, do_quit):
+    """Same results whether or not we quit."""
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    reconciler_input("2030/03/30", "-30")
+    recon.do_statement("")
+    if do_quit:
+        recon.do_quit("")
+    print("<<< test: restart >>>")
+
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT), "cash")])
+    recon.do_mark("1 2")
+    recon.do_finish("")
+    if do_quit:
+        recon.do_quit("")
+    print("<<< test: restart >>>")
+
+    Reconciler([LedgerFile(ledger_file(STATEMENT_FINISHED), "cash")])
+
+    golden(capsys.readouterr().out, name="test_caching")
+
+
+@statement_tests
+def test_cache_with_shares(ledger_file, reconciler_input, capsys, golden):
+    """The reconciler relies on open transactions to determine if we're
+    reconciling dollars or shares. This test confirms that shares =
+    true/false is stored in cache and that statement info is shown
+    correctly when there are no open transactions. (Both when first
+    finishing and when next reconciling this account.)"""
+    recon = Reconciler([LedgerFile(ledger_file(STATEMENT_SHARES), "big")])
+    reconciler_input("2030/03/30", "2.234456")
+    recon.do_statement("")
+    recon.do_mark("1 2")
+    recon.do_finish("")
+
+    print("<<< test: restart >>>")
+    Reconciler([LedgerFile(ledger_file(STATEMENT_SHARES_FINISHED), "big")])
+
+    golden(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize(
+    "response, default, expected",
+    [
+        ("", None, None),  # None is preserved for no response
+        ("", "", ""),
+        ("", "preserve old value", "preserve old value"),
+        ("new value", "old value", "new value"),
+    ],
+)
+def test_get_response(reconciler_input, response, default, expected):
+    reconciler_input(response)
+    assert Reconciler.get_response("prompt", default) == expected
 
 
 testcache = dedent("""\
@@ -991,7 +963,7 @@ def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print):
     assert "previous balance: $ 0.00" in output
 
 
-class CacheTests(MockInput, Redirector):
+class CacheTests(Redirector):
     def setUp(self):
         super().setUp()
         settings_getter.settings = MockSettings()
