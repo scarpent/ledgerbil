@@ -5,7 +5,6 @@ from textwrap import dedent
 from unittest import TestCase, mock
 
 import pytest
-from dateutil.relativedelta import relativedelta
 
 from .. import reconciler, settings_getter, util
 from ..ledgerbilexceptions import LdgReconcilerError
@@ -14,8 +13,13 @@ from ..reconciler import Reconciler, run_reconciler
 from . import filetester as FT
 from .helpers import Redirector
 
-# explicit format: this runs at import, before conftest's settings fixture
-next_week = util.get_date_string(date.today() + relativedelta(weeks=1), "%Y/%m/%d")
+
+@pytest.fixture(autouse=True)
+def today(clock):
+    clock.today = date(2026, 1, 15)
+
+
+next_week = "2026/01/22"  # in the future, as of today above
 testdata = dedent(f"""\
     2016/10/01 flibble
         e: smurg
@@ -451,7 +455,7 @@ def test_init_things():
     payees = {thing.payee for k, thing in recon.current_listing.items()}
     # future items included only if pending ('three')
     assert payees == ({"two", "two pt five", "three"})
-    assert recon.ending_date == date.today()
+    assert recon.ending_date == date(2026, 1, 15)
     assert recon.ending_balance is None
     assert len(recon.current_listing) == 3
     assert ledgerfile.rec_account_matched == "a: cash"
@@ -684,13 +688,8 @@ def reconciler_input(monkeypatch):
 
 
 @pytest.fixture
-def statement_today(monkeypatch):
-    class FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(2016, 10, 27)
-
-    monkeypatch.setattr(reconciler, "date", FixedDate)
+def statement_today(clock):
+    clock.today = date(2016, 10, 27)
 
 
 STATEMENT = """\
@@ -955,7 +954,7 @@ def test_previous_balance_is_zero(mock_get_key, mock_get_date, mock_print):
             a: cash         $-10
         """)
     mock_get_key.return_value = ("a: cash", {"a: cash": {}})
-    mock_get_date.return_value = (date.today(), 0)
+    mock_get_date.return_value = (date(2026, 1, 15), 0)
     with FT.temp_file(teststmt) as tempfilename:
         Reconciler([LedgerFile(tempfilename, "cash")])
 

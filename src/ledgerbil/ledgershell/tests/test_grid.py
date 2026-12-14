@@ -115,10 +115,9 @@ def test_get_period_names_months_different_format(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.date")
 @mock.patch(__name__ + ".grid.get_ledger_output")
-def test_get_period_names_months_with_current(mock_ledger_output, mock_date):
-    mock_date.today.return_value = date(2017, 12, 15)
+def test_get_period_names_months_with_current(mock_ledger_output, clock):
+    clock.today = date(2017, 12, 15)
     output = dedent("""\
         2017/11 - 2017/11       <Total>                  0         0
         2017/12 - 2017/12       <Total>                  0         0
@@ -160,10 +159,9 @@ def test_get_period_names_months_with_current(mock_ledger_output, mock_date):
     )
 
 
-@mock.patch(__name__ + ".grid.date")
 @mock.patch(__name__ + ".grid.get_ledger_output")
-def test_get_period_names_months_with_current_not_found(mock_ledger_output, mock_date):
-    mock_date.today.return_value = date(2019, 12, 15)
+def test_get_period_names_months_with_current_not_found(mock_ledger_output, clock):
+    clock.today = date(2019, 12, 15)
     output = dedent("""\
         2017/11 - 2017/11       <Total>                  0         0
         2017/12 - 2017/12       <Total>                  0         0

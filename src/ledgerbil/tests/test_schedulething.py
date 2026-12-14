@@ -3,7 +3,6 @@ from textwrap import dedent
 from unittest import TestCase
 
 import pytest
-from dateutil.relativedelta import relativedelta
 
 from .. import schedulething as ST
 from .. import util
@@ -34,55 +33,35 @@ def test_repr():
     assert isinstance(eval(repr(schedulething)), ScheduleThing)
 
 
-class ScheduleThingTester(TestCase):
-    def setUp(self):
-        super().setUp()
-        reset_schedule_thing()
+@pytest.fixture(autouse=True)
+def today(clock):
+    clock.today = date(2026, 1, 15)
 
 
-class HandleFileConfig(ScheduleThingTester):
-    @staticmethod
-    def get_expected(enterdays):
-        today_plus_enterdays = util.get_date_string(
-            date.today() + relativedelta(days=enterdays)
-        )
-        return f"{enterdays} | {today_plus_enterdays}"
+@pytest.mark.parametrize(
+    "config, enter_days, boundary",
+    [
+        (";; scheduler ; enter 7 days", 7, date(2026, 1, 22)),
+        (";;scheduler;enter 7 days;;", 7, date(2026, 1, 22)),
+        (";;scheduler;;", 0, date(2026, 1, 15)),
+        (";;   scheduler   ; enter 0 day ; comment", 0, date(2026, 1, 15)),
+    ],
+)
+def test_file_config(config, enter_days, boundary):
+    ScheduleThing([config])
+    assert ScheduleThing.enter_days == enter_days
+    assert ScheduleThing.entry_boundary_date == boundary
 
-    @staticmethod
-    def get_actual(schedule_thing):
-        boundary = util.get_date_string(schedule_thing.entry_boundary_date)
-        return f"{schedule_thing.enter_days} | {boundary}"
 
-    def test_basic_file_config(self):
-        schedule_line_file_config = [";; scheduler ; enter 7 days"]
-        schedule_thing = ScheduleThing(schedule_line_file_config)
-        assert self.get_actual(schedule_thing) == self.get_expected(7)
-
-    def test_invalid_file_config(self):
-        schedule_line_file_config = [";; shceduler ; enter 7 days"]
-        with pytest.raises(LdgSchedulerError) as excinfo:
-            ScheduleThing(schedule_line_file_config)
-        expected = dedent("""\
-            Invalid schedule file config:
-            ;; shceduler ; enter 7 days
-            Expected:
-            ;; scheduler ; enter N days""")
-        assert str(excinfo.value) == expected
-
-    def test_file_config(self):
-        schedule_line_file_config = [";;scheduler;enter 7 days;;"]
-        schedule_thing = ScheduleThing(schedule_line_file_config)
-        assert self.get_actual(schedule_thing) == self.get_expected(7)
-
-    def test_file_config_no_enter(self):
-        schedule_line_file_config = [";;scheduler;;"]
-        schedule_thing = ScheduleThing(schedule_line_file_config)
-        assert self.get_actual(schedule_thing) == self.get_expected(0)
-
-    def test_file_config_enter_less_than_one(self):
-        schedule_line_file_config = [";;   scheduler   ; enter 0 day ; comment"]
-        schedule_thing = ScheduleThing(schedule_line_file_config)
-        assert self.get_actual(schedule_thing) == self.get_expected(0)
+def test_invalid_file_config():
+    with pytest.raises(LdgSchedulerError) as excinfo:
+        ScheduleThing([";; shceduler ; enter 7 days"])
+    expected = dedent("""\
+        Invalid schedule file config:
+        ;; shceduler ; enter 7 days
+        Expected:
+        ;; scheduler ; enter N days""")
+    assert str(excinfo.value) == expected
 
 
 class GetSafeDate(TestCase):
@@ -106,175 +85,49 @@ class GetSafeDate(TestCase):
         assert actual == expected
 
 
-class GetScheduledEntries(TestCase):
-    def setUp(self):
-        super().setUp()
-        schedule_line_file_config = [";; scheduler ; enter 7 days"]
-        ScheduleThing.do_file_config = True
-        ScheduleThing(schedule_line_file_config)
+@pytest.fixture
+def enter_7_days():
+    """Entries are due through 2026/01/22."""
+    ScheduleThing([";; scheduler ; enter 7 days"])
 
-    def test_one_entry_count(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; monthly",
+
+def lightning_energy(first_date, schedule):
+    return ScheduleThing(
+        [
+            f"{first_date} lightning energy",
+            f"    ;; schedule ; {schedule}",
             "    blah blah blah",
         ]
-        schedule_thing = ScheduleThing(schedule_lines)
+    )
 
-        expected = 1
-        actual = len(schedule_thing.get_scheduled_entries())
 
-        assert actual == expected
+@pytest.mark.usefixtures("enter_7_days")
+@pytest.mark.parametrize(
+    "first_date, schedule, count, next_date",
+    [
+        ("2026/01/15", "monthly", 1, date(2026, 2, 15)),
+        ("2025/12/15", "monthly", 2, date(2026, 2, 15)),
+        ("2026/03/15", "monthly", 0, date(2026, 3, 15)),
+        ("2026/01/15", "bimonthly", 1, date(2026, 3, 15)),
+        ("2026/01/15", "quarterly", 1, date(2026, 4, 15)),
+        ("2026/01/15", "biannual", 1, date(2026, 7, 15)),
+        ("2026/01/15", "yearly", 1, date(2027, 1, 15)),
+        ("2025/01/15", "yearly", 2, date(2027, 1, 15)),
+    ],
+)
+def test_scheduled_entries(first_date, schedule, count, next_date):
+    schedule_thing = lightning_energy(first_date, schedule)
+    assert len(schedule_thing.get_scheduled_entries()) == count
+    assert schedule_thing.thing_date == next_date
 
-    def test_one_entry_next_date(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; monthly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.get_scheduled_entries()
 
-        expected = date.today() + relativedelta(months=1)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
-
-    def test_one_entry_content(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; monthly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-
-        expected = [f"{testdate} lightning energy", "    blah blah blah"]
-
-        actual = schedule_thing.get_scheduled_entries()[0].get_lines()
-
-        assert actual == expected
-
-    def test_two_entries_count(self):
-        testdate = util.get_date_string(date.today() - relativedelta(months=1))
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; monthly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-
-        expected = 2
-        actual = len(schedule_thing.get_scheduled_entries())
-
-        assert actual == expected
-
-    def test_two_entries_next_date(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; yearly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.thing_date = date.today() - relativedelta(years=1)
-        schedule_thing.get_scheduled_entries()
-
-        expected = date.today() + relativedelta(years=1)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
-
-    def test_no_entries_count(self):
-        testdate = util.get_date_string(date.today() + relativedelta(months=2))
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; monthly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-
-        expected = 0
-        actual = len(schedule_thing.get_scheduled_entries())
-
-        assert actual == expected
-
-    def test_no_entries_next_date(self):
-        testdate = util.get_date_string(date.today() + relativedelta(months=2))
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; monthly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.get_scheduled_entries()
-
-        expected = date.today() + relativedelta(months=2)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
-
-    def test_bimonthly_next_date(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; bimonthly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.get_scheduled_entries()
-
-        expected = date.today() + relativedelta(months=2)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
-
-    def test_quarterly_next_date(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; quarterly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.get_scheduled_entries()
-
-        expected = date.today() + relativedelta(months=3)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
-
-    def test_biannual_next_date(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; biannual",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.get_scheduled_entries()
-
-        expected = date.today() + relativedelta(months=6)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
-
-    def test_yearly_next_date(self):
-        testdate = util.get_date_string(date.today())
-        schedule_lines = [
-            f"{testdate} lightning energy",
-            "    ;; schedule ; yearly",
-            "    blah blah blah",
-        ]
-        schedule_thing = ScheduleThing(schedule_lines)
-        schedule_thing.get_scheduled_entries()
-
-        expected = date.today() + relativedelta(months=12)
-        actual = schedule_thing.thing_date
-
-        assert actual == expected
+@pytest.mark.usefixtures("enter_7_days")
+def test_scheduled_entry_content():
+    entries = lightning_energy("2026/01/15", "monthly").get_scheduled_entries()
+    assert entries[0].get_lines() == [
+        "2026/01/15 lightning energy",
+        "    blah blah blah",
+    ]
 
 
 class GetEntryThing(TestCase):

@@ -4,7 +4,6 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from datetime import date
 
 from . import util
 from .colorable import Colorable
@@ -54,9 +53,9 @@ class Reconciler(cmd.Cmd):
         )
 
         self.ledgerfiles = ledgerfiles
-        self.ending_date = date.today()
+        self.ending_date = util.today()
         self.ending_balance = None
-        self.previous_date = date.today()
+        self.previous_date = util.today()
         self.previous_balance = None
         self.cached_is_shares = None
         self.get_statement_info_from_cache()
@@ -411,7 +410,7 @@ class Reconciler(cmd.Cmd):
         if value and value.lower() == "cancel":
             previous_ending = self.ending_balance
 
-            self.ending_date = date.today()
+            self.ending_date = util.today()
             self.ending_balance = None
 
             if previous_ending is not None:
@@ -498,9 +497,9 @@ class Reconciler(cmd.Cmd):
                 thing.set_cleared()
 
         self.previous_balance = self.ending_balance
-        self.previous_date = date.today()
+        self.previous_date = util.today()
         self.ending_balance = None
-        self.ending_date = date.today()
+        self.ending_date = util.today()
         self.cached_is_shares = self.is_shares
         self.save_statement_info_to_cache(finish=True)
 
@@ -541,7 +540,7 @@ class Reconciler(cmd.Cmd):
 
     def get_date_and_balance(self, key, cache, prefix):
         the_date = util.get_date(
-            cache[key].pop(f"{prefix}_date", util.get_date_string(date.today()))
+            cache[key].pop(f"{prefix}_date", util.get_date_string(util.today()))
         )
         the_balance = cache[key].pop(f"{prefix}_balance", None)
         return the_date, the_balance

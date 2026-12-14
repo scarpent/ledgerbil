@@ -1,12 +1,14 @@
 import difflib
 import os
 import shutil
+from datetime import date
 from pathlib import Path
 from textwrap import dedent
+from types import SimpleNamespace
 
 import pytest
 
-from ledgerbil import settings_getter
+from ledgerbil import settings_getter, util
 from ledgerbil.colorable import Colorable
 
 SAMPLE_CONFIG = Path(__file__).parent / "sample" / "ledgerbil.toml"
@@ -28,6 +30,18 @@ def sample_settings(monkeypatch, tmp_path):
     test_settings.RECONCILER_CACHE_FILE = str(tmp_path / "reconciler_cache")
     monkeypatch.setattr(settings_getter, "settings", test_settings)
     return test_settings
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """Pin util.today() for every test.
+
+    Defaults to 2026/01/15; a test that depends on the date sets its own,
+    in plain view: clock.today = date(2016, 10, 27).
+    """
+    pinned = SimpleNamespace(today=date(2026, 1, 15))
+    monkeypatch.setattr(util, "today", lambda: pinned.today)
+    return pinned
 
 
 def pytest_addoption(parser):

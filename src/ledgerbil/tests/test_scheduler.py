@@ -2,7 +2,7 @@ from datetime import date
 from textwrap import dedent
 from unittest import mock
 
-from dateutil.relativedelta import relativedelta
+import pytest
 
 from .. import scheduler, util
 from ..ledgerfile import LedgerFile
@@ -21,62 +21,35 @@ def get_schedule_file(the_date, schedule, enter_days=7):
     )
 
 
-def run_it(before_date, after_date, schedule, enter_days=7):
-    schedulefiledata = get_schedule_file(
-        util.get_date_string(before_date), schedule, enter_days
+@pytest.fixture(autouse=True)
+def today(clock):
+    clock.today = date(2026, 1, 15)
+
+
+@pytest.mark.parametrize(
+    "schedule, enter_days, before, after",
+    [
+        ("daily ;; every 5 days", 20, date(2026, 1, 8), date(2026, 2, 7)),
+        # also verifies items on the boundary date are added
+        ("weekly ;; every 2 weeks", 7, date(2026, 1, 8), date(2026, 2, 5)),
+        ("bimonthly", 7, date(2025, 12, 15), date(2026, 2, 15)),
+        ("quarterly", 7, date(2025, 12, 15), date(2026, 3, 15)),
+        ("biannual", 7, date(2025, 12, 15), date(2026, 6, 15)),
+    ],
+    ids=lambda value: value.split()[0] if isinstance(value, str) else None,
+)
+def test_next_date_advances(ledger_file, schedule, enter_days, before, after):
+    """Entries due by today + enter_days are added; the next date moves on."""
+    schedule_file = ledger_file(
+        get_schedule_file(util.get_date_string(before), schedule, enter_days),
+        "schedule.ldg",
     )
-    with FT.temp_file(schedulefiledata) as temp_schedule_filename:
-        with FT.temp_file("") as temp_ledger_filename:
-            ledgerfile = LedgerFile(temp_ledger_filename)
-            return_value = scheduler.run_scheduler(ledgerfile, temp_schedule_filename)
-            assert not return_value
+    ledgerfile = LedgerFile(ledger_file(""))
 
-            actual_data = FT.read_file(temp_schedule_filename)
-            expected_data = get_schedule_file(
-                util.get_date_string(after_date), schedule, enter_days
-            )
-
-    assert actual_data == expected_data
-
-
-def test_daily():
-    run_it(
-        date.today() - relativedelta(days=7),
-        date.today() + relativedelta(days=23),
-        "daily ;; every 5 days",
-        enter_days=20,
+    assert not scheduler.run_scheduler(ledgerfile, schedule_file)
+    assert FT.read_file(schedule_file) == get_schedule_file(
+        util.get_date_string(after), schedule, enter_days
     )
-
-
-def test_weekly():
-    # this test also verifies items on the boundary date will be added
-    run_it(
-        date.today() - relativedelta(days=7),
-        date.today() + relativedelta(days=21),
-        "weekly ;; every 2 weeks",
-        enter_days=7,
-    )
-
-
-def test_bimonthly():
-    lastmonth = date.today() - relativedelta(months=1)
-    testdate = date(lastmonth.year, lastmonth.month, 15)
-
-    run_it(testdate, testdate + relativedelta(months=2), "bimonthly")
-
-
-def test_quarterly():
-    lastmonth = date.today() - relativedelta(months=1)
-    testdate = date(lastmonth.year, lastmonth.month, 15)
-
-    run_it(testdate, testdate + relativedelta(months=3), "quarterly")
-
-
-def test_biannual():
-    lastmonth = date.today() - relativedelta(months=1)
-    testdate = date(lastmonth.year, lastmonth.month, 15)
-
-    run_it(testdate, testdate + relativedelta(months=6), "biannual")
 
 
 def test_run_enter_days_less_than_one():

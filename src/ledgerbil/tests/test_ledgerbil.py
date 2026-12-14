@@ -4,10 +4,9 @@ from textwrap import dedent
 from unittest import mock
 
 import pytest
-from dateutil.relativedelta import relativedelta
 
 from .. import __main__ as main
-from .. import ledgerbil, util
+from .. import ledgerbil
 from ..ledgerbilexceptions import ERROR_RETURN_VALUE
 from .test_schedulefile import schedule_testdata
 
@@ -108,44 +107,37 @@ def get_ledger_file(the_date):
 SCHEDULE = "monthly ;; every 2 months"
 
 
-def last_month_15th():
-    lastmonth = date.today() - relativedelta(months=1)
-    return date(lastmonth.year, lastmonth.month, 15)
+@pytest.fixture
+def today(clock):
+    clock.today = date(2026, 1, 15)
 
 
+@pytest.mark.usefixtures("today")
 def test_scheduler(ledger_file):
-    testdate = last_month_15th()
-    schedule = ledger_file(
-        get_schedule_file(util.get_date_string(testdate), SCHEDULE), "schedule.ldg"
-    )
+    schedule = ledger_file(get_schedule_file("2025/12/15", SCHEDULE), "schedule.ldg")
     journal = ledger_file("")
 
     main.main(["schedule", schedule, "--file", journal])
 
-    assert read(schedule) == get_schedule_file(
-        util.get_date_string(testdate + relativedelta(months=2)), SCHEDULE
-    )
-    assert read(journal) == get_ledger_file(util.get_date_string(testdate))
+    assert read(schedule) == get_schedule_file("2026/02/15", SCHEDULE)
+    assert read(journal) == get_ledger_file("2025/12/15")
 
 
+@pytest.mark.usefixtures("today")
 def test_scheduler_uses_first_of_multiple_files(ledger_file):
-    testdate = last_month_15th()
-    schedule = ledger_file(
-        get_schedule_file(util.get_date_string(testdate), SCHEDULE), "schedule.ldg"
-    )
+    schedule = ledger_file(get_schedule_file("2025/12/15", SCHEDULE), "schedule.ldg")
     first = ledger_file("", "first.ledger")
     second = ledger_file("", "second.ledger")
 
     main.main(["schedule", schedule, "--file", first, "--file", second])
 
-    assert read(first) == get_ledger_file(util.get_date_string(testdate))
+    assert read(first) == get_ledger_file("2025/12/15")
     assert read(second) == ""
 
 
+@pytest.mark.usefixtures("today")
 def test_scheduler_then_sort(ledger_file):
-    nothing_due = get_schedule_file(
-        util.get_date_string(date.today() + relativedelta(months=6)), SCHEDULE
-    )
+    nothing_due = get_schedule_file("2026/07/15", SCHEDULE)
     schedule = ledger_file(nothing_due, "schedule.ldg")
     journal = ledger_file(UNSORTED)
 

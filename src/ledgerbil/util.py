@@ -3,7 +3,7 @@ import operator as op
 import re
 import shlex
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from functools import reduce
 
 from .colorable import Colorable
@@ -41,6 +41,11 @@ def _eval(node):
         return operators[type(node.op)](_eval(node.operand))
     else:
         raise TypeError(node)
+
+
+def today():
+    """Today's date. The one place ledgerbil reads the clock, so tests can pin it."""
+    return date.today()  # pragma: no cover (the clock fixture pins it in tests)
 
 
 def get_date_string(the_date, the_format=None):

@@ -6,6 +6,7 @@ from datetime import date
 
 from dateutil.relativedelta import relativedelta
 
+from . import util
 from .ledgerbilexceptions import ERROR_RETURN_VALUE, LdgSchedulerError
 from .ledgerthing import DATE_REGEX, LedgerThing
 
@@ -77,7 +78,7 @@ class ScheduleThing(LedgerThing):
             if ScheduleThing.enter_days < 1:
                 ScheduleThing.enter_days = 0
 
-        ScheduleThing.entry_boundary_date = date.today() + relativedelta(
+        ScheduleThing.entry_boundary_date = util.today() + relativedelta(
             days=ScheduleThing.enter_days
         )
 

@@ -4,7 +4,6 @@ import re
 import sys
 from collections import defaultdict
 from concurrent import futures
-from datetime import date
 from io import StringIO
 from textwrap import dedent
 
@@ -222,7 +221,7 @@ def get_period_names(args, ledger_args, unit="year"):
 
     current_period = None
     if args.current:
-        current_period_date_str = date.today().strftime(date_format)
+        current_period_date_str = util.today().strftime(date_format)
         if current_period_date_str in names:
             current_period = current_period_date_str
             # remove future periods
