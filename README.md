@@ -128,6 +128,12 @@ the `sample` directory.
 Some commands (grid, inv, pass, ...) also need
 [ledger](https://ledger-cli.org/) installed.
 
+To check lint and formatting before each commit (once per clone):
+
+```
+git config core.hooksPath .githooks
+```
+
 ## Ledgerbil Features
 
 ***And now!*** Here is the current state of --help, which reflects the
