@@ -79,14 +79,16 @@ def find_config(start=None):
     if env_path:
         return Path(env_path).expanduser()
 
+    # os.path.isfile, not Path.is_file: before Python 3.14, Path.is_file
+    # raises PermissionError when it can't stat the path.
     start = Path(start or Path.cwd()).resolve()
     for directory in (start, *start.parents):
         candidate = directory / CONFIG_FILENAME
-        if candidate.is_file():
+        if os.path.isfile(candidate):
             return candidate
 
     candidate = user_config_file()
-    if candidate.is_file():
+    if os.path.isfile(candidate):
         return candidate
 
     return None
@@ -99,8 +101,15 @@ def user_config_file():
 
 def load_config(path):
     path = Path(path).expanduser().resolve()
-    with path.open("rb") as config_file:
-        raw = tomllib.load(config_file)
+    try:
+        with path.open("rb") as config_file:
+            raw = tomllib.load(config_file)
+    except FileNotFoundError:
+        raise SystemExit(f"ledgerbil: config file not found: {path}") from None
+    except OSError as e:
+        raise SystemExit(
+            f"ledgerbil: can't read config file: {path} ({e.strerror})"
+        ) from None
     loaded = settings_from_config(raw, path.parent)
     loaded.CONFIG_FILE = str(path)
     return loaded
@@ -129,10 +138,7 @@ def settings_from_config(raw, config_dir):
 def use_config(path):
     """Load settings from path, ahead of any other config (--config)."""
     global settings
-    try:
-        settings = load_config(path)
-    except FileNotFoundError:
-        raise SystemExit(f"ledgerbil: config file not found: {path}") from None
+    settings = load_config(path)
 
 
 def get_settings():

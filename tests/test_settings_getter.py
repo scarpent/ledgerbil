@@ -99,6 +99,16 @@ def test_find_config_xdg(no_config_env):
     assert settings_getter.find_config() == config
 
 
+def test_find_config_skips_what_it_cannot_stat(no_config_env):
+    test_find_config_xdg(no_config_env)
+    config_dir = no_config_env / "xdg" / "ledgerbil"
+    config_dir.chmod(0o600)
+    try:
+        assert settings_getter.find_config() is None
+    finally:
+        config_dir.chmod(0o700)
+
+
 def test_find_config_cwd_beats_xdg(no_config_env):
     test_find_config_xdg(no_config_env)
     config = no_config_env / "ledgerbil.toml"
@@ -269,3 +279,19 @@ def test_use_config_not_found(tmp_path):
     missing = tmp_path / "nope.toml"
     with pytest.raises(SystemExit, match=f"config file not found: {missing}"):
         settings_getter.use_config(missing)
+
+
+def test_load_config_unreadable(tmp_path):
+    config = tmp_path / "ledgerbil.toml"
+    config.write_text("")
+    config.chmod(0o000)
+    with pytest.raises(SystemExit, match="can't read config file: .*Permission denied"):
+        settings_getter.load_config(config)
+
+
+def test_get_settings_env_var_not_found(no_config_env, monkeypatch):
+    missing = no_config_env / "nope.toml"
+    monkeypatch.setenv(settings_getter.CONFIG_ENV_VAR, str(missing))
+    settings_getter.settings = settings_getter._NOT_LOADED
+    with pytest.raises(SystemExit, match=f"config file not found: {missing}"):
+        settings_getter.get_settings()
