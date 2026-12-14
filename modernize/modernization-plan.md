@@ -62,29 +62,46 @@ and the README now says to point `LEDGER_DIR` at `sample/` to try the
 sample data (the Docker build used to do that). Suite: 768 passed, 100%
 branch coverage on 3.13 and 3.14.
 
-## Phase 2 — layout, entry point, CLI
+## Phase 2 — layout, entry point, CLI, settings
 
 Mirrors the private fork's Phase 1, items 5–7, without the features above.
 
 1. **src layout + real entry point** — `ledgerbil/` → `src/ledgerbil/`;
    `main.py` → `src/ledgerbil/__main__.py`; `[project.scripts] ledgerbil`
-   with the `uv_build` backend, so `uv run ledgerbil`, `python -m ledgerbil`
-   and `uv tool install --editable .` work. Keep a root `main.py` shim so
+   with the `uv_build` backend, so `uv run ledgerbil` and
+   `python -m ledgerbil` work. Keep a root `main.py` shim so
    `python3 main.py` still works for existing users.
+   - **Watch:** a user's untracked `ledgerbil/settings.py` stays at the old
+     path when the package moves. Point `LEGACY_SETTINGS_FILE` at the repo
+     root's `ledgerbil/settings.py`, not `src/ledgerbil/settings.py`, so the
+     stop-and-convert check and `convert-settings`' default still find it.
+   - Don't `uv tool install` the public repo on a machine that has the
+     private one installed: both are a `ledgerbil` command from a
+     `ledgerbil` package, and the second install replaces the first.
+     `uv run` inside each repo is fine (separate `.venv`s).
 2. **argparse subcommands** — one parser from `__main__.get_parser()`:
    `reconcile` (with `--status`), `sort`, `schedule` (with `--next-date`),
-   `grid`, `investments` (`inv`), `pass`, `portfolio` (`port`); a unified
-   `--help`. Each module exposes `add_parser` / `run`.
+   `grid`, `investments` (`inv`), `pass`, `portfolio` (`port`),
+   `convert-settings`; a unified `--help` and a global `--config PATH`
+   (ahead of `$LEDGERBIL_CONFIG`). Each module exposes `add_parser` / `run`.
+   `reconcile` / `sort` / `schedule` default `-f` to `journal_file` and
+   `SCHEDULE_FILE` to `schedule_file` (private `35951ca`).
    - **Keep the legacy flag form** (`-f -S -r -R -s -n`) working, exactly as
-     today, for anyone scripting against it. In `--help` it's a group titled
-     **"deprecated legacy switches"**. (The private fork later dropped it;
-     we don't.)
-3. **Settings / data seam** — the private fork replaced `settings.py` with a
-   discovered `ledgerbil.toml` (`--config`, `$LEDGERBIL_CONFIG`, cwd and
-   parents, `~/.config/ledgerbil/config.toml`) and `sample/ledgerbil.toml`.
-   **Decision needed:** adopt it here, and if so, keep reading an existing
-   `settings.py` as a fallback for current users? Whatever we choose, tests
-   must run against sample settings and never read a real config.
+     today (no config file defaults), for anyone scripting against it. In
+     `--help` it's a group titled **"deprecated legacy switches"**. (The
+     private fork later dropped it; we don't.)
+3. ✅ **Settings / data seam** (2026-12-14) — `ledgerbil.toml`, found via
+   `$LEDGERBIL_CONFIG`, cwd and parents, `~/.config/ledgerbil/config.toml`;
+   `sample/ledgerbil.toml` (with `journal_file` / `schedule_file`) replaces
+   `settings.py.example`; a root `conftest.py` runs every test against the
+   sample config (private `d7be571`, `05e849b`).
+   - Decided: **no runtime fallback** to `settings.py`. If ledgerbil finds
+     one and no `ledgerbil.toml`, it stops and says to run
+     `main.py convert-settings [-o FILE]` (`legacy_settings.py`), which
+     writes the same settings as a toml (`LEDGER_COMMAND` → `ledger_args`,
+     paths relative to `ledger_dir`). That command is the only code that
+     reads `settings.py`.
+   - `main.py` now passes on the other commands' exit codes.
 
 ## Phase 3 — test modernization
 
@@ -93,19 +110,25 @@ Mirrors the private fork's test plan (all six phases); see
 
 ## Phase 4 — bug fixes found during the private modernization
 
-Fixes to existing behavior, not features. **Decide each one:**
+Fixes to existing behavior, not features.
 
-- `grid` double counts a parent and child account that both have postings
-  (private `f204131`).
-- `settings_getter.find_config` `PermissionError` (only if Phase 2 adopts the
-  toml config).
+- ✅ `grid` double counts a parent and child account that both have postings
+  (private `f204131`, 2026-12-14).
+- `settings_getter.find_config` `PermissionError` when
+  `~/.config/ledgerbil/config.toml` can't be read: not fixed in the private
+  fork yet either; port the fix if it gets one.
 
 ---
 
 ## Notes
 
-- The user's real data never enters this repo or these sessions.
-  `ledgerbil/settings.py` in the working copy is a symlink into a private
-  directory that is off limits; run tests against a copy of the tree with
-  `settings.py.example` in its place (until Phase 2/3 isolate settings in
-  `conftest.py`).
+- The user's real data never enters this repo or these sessions. On the
+  user's machine, `~/.config/ledgerbil/config.toml` links to their real
+  ledger, and the toml search reaches it from anywhere without a nearer
+  `ledgerbil.toml`, including the repo root. **Every manual run sets
+  `LEDGERBIL_CONFIG` to `sample/ledgerbil.toml`** (or runs in a copy with
+  `XDG_CONFIG_HOME` pointed at an empty directory). Tests are safe:
+  `conftest.py` pins the sample config.
+- The suite skips the tests that need `ledger` when it isn't installed
+  (780 passed, 24 skipped without it), so the repo can be checked on a
+  machine without ledger. Tested on Python 3.13, 3.14 and 3.15.
