@@ -19,7 +19,7 @@ SAMPLE_CONFIG = str(REPO / "sample" / "ledgerbil.toml")
 @pytest.mark.parametrize(
     "command",
     [
-        ["ledgerbil"],
+        [str(Path(sys.executable).parent / "ledgerbil")],
         [sys.executable, "-m", "ledgerbil"],
         [sys.executable, str(REPO / "main.py")],
     ],
