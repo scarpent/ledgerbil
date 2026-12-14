@@ -35,27 +35,32 @@ edits already on that branch are the user's; keep them (CONTRIBUTING.md stays).
 
 ---
 
-## Phase 1 — tooling swap
+## Phase 1 — tooling swap ✅ (2026-12-14)
 
 Mirrors the private fork's Phase 0 (commits `ee45d59`, `e6495b1`, and the
 later pre-commit hook `f574b2b`).
 
-1. **uv** — `pyproject.toml` gains `[project]` (python-dateutil) and a `dev`
+1. ✅ **uv** — `pyproject.toml` gains `[project]` (python-dateutil) and a `dev`
    dependency group (ipdb, ipython, pytest, pytest-cov, ruff); `uv.lock`
    replaces `requirements.in` / `requirements.txt`. `[tool.uv] package = false`
    until Phase 2 adds a build backend.
-2. **ruff** — replaces black, isort, flake8 and its plugins
+2. ✅ **ruff** — replaces black, isort, flake8 and its plugins
    (`E F W B A C4 COM I`, ignore `COM812`); line length 88.
-3. **Consolidate config** into `pyproject.toml`; remove `.flake8`,
+3. ✅ **Consolidate config** into `pyproject.toml`; remove `.flake8`,
    `.isort.cfg`, `pytest.ini`.
-4. **Python 3.13 floor** (tested on 3.14 too). `ast.Num` (removed in 3.14) →
+4. ✅ **Python 3.13 floor** (tested on 3.14 too). `ast.Num` (removed in 3.14) →
    `ast.Constant` in `util._eval`.
-5. **Drop Docker** — remove `Dockerfile`, `docker-compose.yml` and the README
+5. ✅ **Drop Docker** — remove `Dockerfile`, `docker-compose.yml` and the README
    Docker sections; README's setup section describes uv instead.
-6. **Format** — one `ruff format` commit (plus any lint fixes such as
+6. ✅ **Format** — one `ruff format` commit (plus any lint fixes such as
    `zip(strict=)`), recorded in `.git-blame-ignore-revs`.
-7. **Pre-commit hook** — `.githooks/pre-commit` runs `ruff check` and
+7. ✅ **Pre-commit hook** — `.githooks/pre-commit` runs `ruff check` and
    `ruff format --check`; enable with `git config core.hooksPath .githooks`.
+
+Also formatted `settings.py.example`, so a copied `settings.py` passes ruff,
+and the README now says to point `LEDGER_DIR` at `sample/` to try the
+sample data (the Docker build used to do that). Suite: 768 passed, 100%
+branch coverage on 3.13 and 3.14.
 
 ## Phase 2 — layout, entry point, CLI
 
