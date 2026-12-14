@@ -6,6 +6,9 @@ one). ledgerbil now reads a `ledgerbil.toml` that lives with your ledger
 files. New users can skip this page and start with
 [ledgerbil.toml](README.md#ledgerbiltoml) in the readme.
 
+The commands changed too, but the old ones still work; see
+[Commands](#commands) at the end.
+
 > [!WARNING]
 > **Do all five steps before you use ledgerbil for real again, and remove
 > the old settings.py last.** ledgerbil no longer reads
@@ -159,3 +162,34 @@ place ledgerbil looked.
 
 If you had a reconciliation in progress, start the reconciler for that
 account and check that your marked entries are still marked.
+
+## Commands
+
+ledgerbil has subcommands, and `ledgerbil` is the command name
+(`uv run ledgerbil`, or plain `ledgerbil` with `.venv` activated). The
+old switches still work exactly as before, listed in `--help` as
+"deprecated legacy switches", so scripts that use them keep working. A
+subcommand and the old switches can't be mixed in one command line.
+
+| Old switches | Subcommand |
+|---|---|
+| `-f journal.ledger -S` | `sort -f journal.ledger` |
+| `-f journal.ledger -r cash` | `reconcile cash -f journal.ledger` |
+| `-R` | `reconcile --status` (or `-s`) |
+| `-f journal.ledger -s schedule.ldg` | `schedule schedule.ldg -f journal.ledger` |
+| `-f journal.ledger -s schedule.ldg -S` | `schedule schedule.ldg -f journal.ledger --sort` |
+| `-s schedule.ldg -n` | `schedule schedule.ldg --next-date` (or `-n`) |
+
+`grid`, `inv`, `pass` and `port` are unchanged.
+
+The short options mean different things in the two forms. In the
+`reconcile` command, `-s` is `--status`, not a schedule file; in the
+`schedule` command, `-S` is `--sort`.
+
+Only the subcommands use the `journal_file` and `schedule_file` defaults
+from `ledgerbil.toml`: with them set, `ledgerbil reconcile cash`,
+`ledgerbil sort` and `ledgerbil schedule` need no file arguments. The old
+switches never use them.
+
+`--config PATH` (before or after the command) picks a `ledgerbil.toml`
+ahead of every other place ledgerbil looks.

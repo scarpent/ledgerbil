@@ -547,20 +547,39 @@ def get_portfolio_data():
         return json.loads(portfile.read())
 
 
-def get_args(args):
-    program = "ledgerbil port"
-    description = dedent("""\
-        Portfolio! This is currently independent of ledger data although
-        eventually some integration would be swell. Uses a json data file
-        to give you a simple yearly view of your investing portfolio.
-    """)
-    parser = argparse.ArgumentParser(
-        prog=program,
-        description=description,
-        formatter_class=(
-            lambda prog: argparse.RawTextHelpFormatter(prog, max_help_position=40)
-        ),
+DESCRIPTION = dedent("""\
+    Portfolio! This is currently independent of ledger data although
+    eventually some integration would be swell. Uses a json data file
+    to give you a simple yearly view of your investing portfolio.
+""")
+
+PARSER_OPTIONS = {
+    "description": DESCRIPTION,
+    "formatter_class": (
+        lambda prog: argparse.RawTextHelpFormatter(prog, max_help_position=40)
+    ),
+}
+
+
+def add_parser(subparsers, parents=()):
+    parser = subparsers.add_parser(
+        "portfolio",
+        aliases=["port"],
+        parents=parents,
+        help="standalone investment tracker",
+        **PARSER_OPTIONS,
     )
+    add_arguments(parser)
+    parser.set_defaults(func=run)
+
+
+def get_args(args):
+    parser = argparse.ArgumentParser(prog="ledgerbil port", **PARSER_OPTIONS)
+    add_arguments(parser)
+    return parser.parse_args(args)
+
+
+def add_arguments(parser):
     parser.add_argument(
         "-a",
         "--accounts",
@@ -605,9 +624,10 @@ def get_args(args):
         "-l", "--list", action="store_true", help="list account names and labels"
     )
 
-    return parser.parse_args(args)
+
+def run(args):
+    print(get_portfolio_report(args))
 
 
 def main(argv=None):
-    args = get_args(argv or [])
-    print(get_portfolio_report(args))
+    return run(get_args(argv or []))

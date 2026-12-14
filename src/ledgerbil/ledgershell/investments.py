@@ -162,21 +162,38 @@ def get_investment_report(args):
     return report
 
 
-def get_args(args):
-    program = "ledgerbil inv"
-    description = dedent("""\
-        Viewing shares with --exchange is kind of weird in ledger. This creates
-        a report that shows share totals and dollar amounts in a nicer way.
-    """)
-    parser = argparse.ArgumentParser(
-        prog=program,
-        description=description,
-        formatter_class=(
-            lambda prog: argparse.RawDescriptionHelpFormatter(
-                prog, max_help_position=40
-            )
-        ),
+DESCRIPTION = dedent("""\
+    Viewing shares with --exchange is kind of weird in ledger. This creates
+    a report that shows share totals and dollar amounts in a nicer way.
+""")
+
+PARSER_OPTIONS = {
+    "description": DESCRIPTION,
+    "formatter_class": (
+        lambda prog: argparse.RawDescriptionHelpFormatter(prog, max_help_position=40)
+    ),
+}
+
+
+def add_parser(subparsers, parents=()):
+    parser = subparsers.add_parser(
+        "investments",
+        aliases=["inv"],
+        parents=parents,
+        help="nicer view of shares and dollars",
+        **PARSER_OPTIONS,
     )
+    add_arguments(parser)
+    parser.set_defaults(func=run)
+
+
+def get_args(args):
+    parser = argparse.ArgumentParser(prog="ledgerbil inv", **PARSER_OPTIONS)
+    add_arguments(parser)
+    return parser.parse_args(args)
+
+
+def add_arguments(parser):
     default_accounts = get_setting("INVESTMENT_DEFAULT_ACCOUNTS")
     parser.add_argument(
         "-a",
@@ -198,9 +215,10 @@ def get_args(args):
         "-c", "--command", action="store_true", help="print ledger commands used"
     )
 
-    return parser.parse_args(args)
+
+def run(args):
+    print(get_investment_report(args), end="")
 
 
 def main(argv=None):
-    args = get_args(argv or [])
-    print(get_investment_report(args), end="")
+    return run(get_args(argv or []))

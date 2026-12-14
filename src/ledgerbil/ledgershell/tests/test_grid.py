@@ -1044,8 +1044,8 @@ def test_get_grid_report_tab_without_csv(
     mock_csv_report.return_value = "csv,report\n"
 
     args, ledger_args = grid.get_args(["--tab", "--transpose"])
-    assert args.csv  # csv is made true
     grid_report_output = grid.get_grid_report(args, ledger_args)
+    assert args.csv  # csv is made true
 
     expected_rows = [[3, 1, 2], ["c", "a", "b"], [6, 4, ""]]
     mock_csv_report.assert_called_once_with(expected_rows, tabs=True)

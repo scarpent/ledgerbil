@@ -72,7 +72,7 @@ and the README now says to point `LEDGER_DIR` at `sample/` to try the
 sample data (the Docker build used to do that). Suite: 768 passed, 100%
 branch coverage on 3.13 and 3.14.
 
-## Phase 2 — layout, entry point, CLI, settings
+## Phase 2 — layout, entry point, CLI, settings ✅ (2026-12-14)
 
 Mirrors the private fork's Phase 1, items 5–7, without the features above.
 
@@ -103,16 +103,30 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
      private one installed: both are a `ledgerbil` command from a
      `ledgerbil` package, and the second install replaces the first.
      `uv run` inside each repo is fine (separate `.venv`s).
-2. **argparse subcommands** — one parser from `__main__.get_parser()`:
-   `reconcile` (with `--status`), `sort`, `schedule` (with `--next-date`),
-   `grid`, `investments` (`inv`), `pass`, `portfolio` (`port`); a unified `--help` and a global `--config PATH`
-   (ahead of `$LEDGERBIL_CONFIG`). Each module exposes `add_parser` / `run`.
-   `reconcile` / `sort` / `schedule` default `-f` to `journal_file` and
-   `SCHEDULE_FILE` to `schedule_file` (private `35951ca`).
+2. ✅ **argparse subcommands** (2026-12-14, from private `638da48`,
+   `3df6c2f`, `e2e34a9`, `35951ca`) — one parser from
+   `__main__.get_parser()`: `reconcile` (with `-s/--status`), `sort`,
+   `schedule` (with `-n/--next-date`), `grid`, `investments` (`inv`),
+   `pass`, `portfolio` (`port`); a unified `--help` and a global
+   `--config PATH` (ahead of `$LEDGERBIL_CONFIG`). Each module exposes
+   `add_parser` / `run`. `reconcile` / `sort` / `schedule` default `-f`
+   to `journal_file` and `SCHEDULE_FILE` to `schedule_file`.
    - **Keep the legacy flag form** (`-f -S -r -R -s -n`) working, exactly as
      today (no config file defaults), for anyone scripting against it. In
      `--help` it's a group titled **"deprecated legacy switches"**. (The
-     private fork later dropped it; we don't.)
+     private fork later dropped it in `416b30c`; we don't.)
+   - Done by taking private's files at `35951ca` (`__main__.py`,
+     `ledgerbil.py`, `grid.py`, `investments.py`, `passthrough.py`,
+     `portfolio.py`, `test_main.py`, `test_grid.py`) and removing bulk
+     reconcile. Those files now differ from private's `35951ca` only by
+     bulk reconcile and the legacy group's title. `settings_getter` gained
+     private's `use_config`; the `require_setting` no-config message also
+     lists `--config`.
+   - Checked: every legacy-switch run from the test plan's 1e list gives
+     output identical to before the change (sample config), and the
+     subcommand forms match them.
+   - `MIGRATING.md` has a Commands section: old switches → subcommands,
+     the `-s`/`-S` meanings that differ, and the file defaults.
 3. ✅ **Settings / data seam** (2026-12-14) — `ledgerbil.toml`, found via
    `$LEDGERBIL_CONFIG`, cwd and parents, `~/.config/ledgerbil/config.toml`;
    `sample/ledgerbil.toml` (with `journal_file` / `schedule_file`) replaces
@@ -134,8 +148,6 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
      The first test showed why: the converter said to remove the symlink's
      target, the dangling link then hid the stop check, and the generic
      "not configured" message didn't say the toml wasn't found.
-   - Phase 2 adds its own breaking changes (subcommands, deprecated
-     switches); add a section for them to `MIGRATING.md`.
    - `main.py` now passes on the other commands' exit codes.
 
 ## Phase 3 — test modernization

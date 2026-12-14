@@ -256,3 +256,16 @@ def test_legacy_settings_file_is_at_the_repo_root():
     repo = Path(__file__).resolve().parents[3]
     assert settings_getter.LEGACY_SETTINGS_FILE == repo / "ledgerbil" / "settings.py"
     assert settings_getter.MIGRATING_DOC == repo / "MIGRATING.md"
+
+
+def test_use_config(tmp_path):
+    config = tmp_path / "ledgerbil.toml"
+    config.write_text('date_format = "%Y-%m-%d"\n')
+    settings_getter.use_config(config)
+    assert settings_getter.get_setting("DATE_FORMAT") == "%Y-%m-%d"
+
+
+def test_use_config_not_found(tmp_path):
+    missing = tmp_path / "nope.toml"
+    with pytest.raises(SystemExit, match=f"config file not found: {missing}"):
+        settings_getter.use_config(missing)

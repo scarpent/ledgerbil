@@ -317,13 +317,22 @@ Expected: the sample report, found through `sample/ledgerbil.toml`. Then
 follow the README's `ledgerbil.toml` section from scratch: copy the sample
 toml next to a journal, edit it, run from there.
 
-## 5. After Phase 2 (add when it's done)
+## 5. Subcommands (Phase 2 item 2)
 
-- `uv run ledgerbil --help`: subcommands listed, plus a group titled
+- `uv run ledgerbil --help`: the commands listed, plus a group titled
   "deprecated legacy switches" with `-f -S -r -R -s -n`.
 - Every command from 1e, run with the old switches: output identical to the
-  `before` files (besides the expected differences above).
-- The same through the subcommands (`reconcile`, `sort`, `schedule
-  --next-date`, `reconcile --status`), including the `journal_file` /
-  `schedule_file` defaults once those lines are uncommented.
-- `MIGRATING.md` covers the Phase 2 changes too.
+  `before` files (besides the expected differences above). This is 2e.
+- The same through the subcommands, following MIGRATING.md's Commands
+  table (`sort -f`, `reconcile cash -f`, `reconcile --status`, `schedule
+  ... --next-date`, `schedule ... -f`): output identical to the old
+  switches'.
+- Uncomment `journal_file` / `schedule_file` in
+  `~/ledger-live/ledgerbil.toml`. Then `uv run ledgerbil schedule -n` and
+  `uv run ledgerbil reconcile cash` need no file arguments, and the old
+  `-n` without `-s` still says `-s/--schedule is required`.
+- `uv run ledgerbil --config ~/ledger-live/ledgerbil.toml inv` from `~`
+  with the `~/.config` link removed; `--config /nope` says
+  `config file not found`.
+- `uv run ledgerbil -f x sort` says `-f can't be combined with the sort
+  command`.

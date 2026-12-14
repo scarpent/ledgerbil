@@ -5,9 +5,9 @@ A rodent-like program for working with ledger-cli journals.
 
 Some of ledgerbil's features:
 
-  * Automate the entry of recurring transactions via a [scheduler](#--schedule).
-  * Interactively [reconcile](#--reconcile-acct) accounts.
-  * [Sort](#--sort) a file by transaction date.
+  * Automate the entry of recurring transactions via a [scheduler](#schedule).
+  * Interactively [reconcile](#reconcile-acct) accounts.
+  * [Sort](#sort) a file by transaction date.
   * Display balances or net worth by year or month in a [grid](#grid) format.
   * Display [investments](#investments-or-inv) with dollar and share amounts side by side.
 
@@ -143,44 +143,59 @@ git config core.hooksPath .githooks
 ## Ledgerbil Features
 
 ***And now!*** Here is the current state of --help, which reflects the
-current state of exciting features:
+current state of exciting features. Each command has its own help, e.g.
+`ledgerbil reconcile -h`. The older flag-only form (`ledgerbil -f
+journal.ledger -r cash`) still works, listed as "deprecated legacy
+switches", but a command and those switches can't be mixed.
 
 ```
 $ ledgerbil --help
 
-usage: ledgerbil [-h] [-f FILE] [-S] [-r ACCT] [-R] [-s FILE] [-n]
+usage: ledgerbil [-h] [--config PATH] [-f FILE] [-S] [-r ACCT] [-R] [-s FILE]
+                 [-n]
+                 COMMAND ...
 
 {helpful text omitted}
 
-optional arguments:
+options:
   -h, --help                 show this help message and exit
-  -f FILE, --file FILE       ledger file(s) to be processed
-  -S, --sort                 sort the file(s) by transaction date
-  -r ACCT, --reconcile ACCT  interactively reconcile ledger file(s)
-                             with this account regex; scheduler/sort
-                             have no effect if also specified
-  -R, --reconciled-status    show accounts where reconciler previous
-                             balance differs from cleared balance in
-                             ledger
-  -s FILE, --schedule FILE   scheduled transactions file, with new
-                             entries to be added to -f ledger file; if
-                             given multiple ledger files, will use the
-                             first; if --sort also specified, sorts the
-                             ledger file after entries have been added
-  -n, --next-scheduled-date  show the date of the next scheduled
-                             transaction
+  --config PATH              ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG
+                             and looking in the current directory and its
+                             parents
 
-other commands (run with -h to see command help):
-    ledgerbil
-        grid                    ledger reports in year/month tables
-        investments (or inv)    nicer view of shares and dollars
-        pass                    passthrough to ledger
-        portfolio (or port)     standalone investment tracker
+commands:
+  COMMAND
+    reconcile                interactively reconcile an account; -s to check
+                             reconciled status
+    sort                     sort ledger file(s) by transaction date
+    schedule                 add due scheduled transactions to a ledger file
+    grid                     ledger reports in year/month tables
+    investments (inv)        nicer view of shares and dollars
+    pass                     passthrough to ledger
+    portfolio (port)         standalone investment tracker
+
+deprecated legacy switches:
+  -f, --file FILE            ledger file(s) to be processed
+  -S, --sort                 sort the file(s) by transaction date
+  -r, --reconcile ACCT       interactively reconcile ledger file(s) with this
+                             account regex; scheduler/sort have no effect if
+                             also specified
+  -R, --reconciled-status    show accounts where reconciler previous balance
+                             differs from cleared balance in ledger
+  -s, --schedule FILE        scheduled transactions file, with new entries to
+                             be added to -f ledger file; if given multiple
+                             ledger files, will use the first; if --sort also
+                             specified, sorts the ledger file after entries
+                             have been added
+  -n, --next-scheduled-date  show the date of the next scheduled transaction
 ```
 
-## --sort
+## sort
 
-Sort files by transaction date. Ledgerbil understands a transaction as
+Sort files by transaction date (`ledgerbil sort -f journal.ledger`, or
+just `ledgerbil sort` with `journal_file` set in
+[ledgerbil.toml](#ledgerbiltoml); or the deprecated
+`ledgerbil -S -f journal.ledger`). Ledgerbil understands a transaction as
 something that starts with a date in the first position, like so:
 
 ```
@@ -205,7 +220,7 @@ Sorting is useful with the scheduler, which will simply add entries to
 the end of the specified journal file. (The schedule file itself is
 always sorted after each run so that things will mostly be in order.)
 
-## --schedule
+## schedule
 
 The schedule file handles recurring transactions and has two levels of
 configuration.
@@ -217,7 +232,16 @@ At the top of the file, for example:
 This determines how many days ahead transactions should be entered into
 the specified ledger file. Perhaps you'll run:
 
-    ledgerbil --file journal.ledger --schedule schedule.ldg
+    ledgerbil schedule schedule.ldg --file journal.ledger
+
+(Or the deprecated `ledgerbil --file journal.ledger --schedule
+schedule.ldg`.) Add `--sort` to sort the journal afterwards. `ledgerbil
+schedule schedule.ldg --next-date` (or `-n`) shows the date of the next
+scheduled transaction without adding anything.
+
+With `schedule_file` and `journal_file` set in
+[ledgerbil.toml](#ledgerbiltoml), both files can be left out:
+`ledgerbil schedule -S`.
 
 This will read the ``schedule.ldg`` file and create new entries in
 ``journal.ledger`` up to 40 days into THE FUTURE. ``schedule.ldg`` will
@@ -319,15 +343,21 @@ to note when a scheduled item isn't an automated payment.
     ;; schedule ; weekly ;; every 6 weeks ; or whenevs
 ```
 
-## --reconcile ACCT
+## reconcile ACCT
 
 Interactively reconcile the account matching `ACCT` regex.
+(`-s`/`--status` works across accounts instead, and takes no `ACCT`: see
+[reconciled status](#reconciled-status).)
 
 Example usage:
 
-    ledgerbil --file journal.ledger --reconcile 'bank: xyz'
+    ledgerbil reconcile 'bank: xyz' --file journal.ledger
 
-You can specify a regex for `--reconcile`, e.g. `bank..xyz$` would also
+(Or the deprecated `ledgerbil --file journal.ledger --reconcile 'bank:
+xyz'`.) With `journal_file` set in [ledgerbil.toml](#ledgerbiltoml),
+`--file` can be left out: `ledgerbil reconcile 'bank: xyz'`.
+
+You can specify a regex for the account, e.g. `bank..xyz$` would also
 work and prevent a match on your other account `bank: xyzzyx`.
 
 Help is available at the interactive prompt:
@@ -400,7 +430,7 @@ Let's see the reconciler in action. For an example file:
 (Note that there is pretty coloring in real life.)
 
 ```
-$ ledgerbil -f xyz.ldg -r cash
+$ ledgerbil reconcile cash -f xyz.ldg
 
    1. 2016/10/26    $-10.00   lorem
    2. 2016/10/29    $-20.00   ipsum
@@ -412,7 +442,7 @@ ending date: 2016/10/29 ending balance: (not set) cleared: $100.00
 
 The 10/21 cash entry is counted for the cleared amount, but not shown.
 
-Regular expressions are allowed for the `-r/--reconcile` argument. Let's
+Regular expressions are allowed for the `reconcile` account. Let's
 say you have another account, `a: cash jar`. You can specify `-r cash$`
 to limit the match. 
 
@@ -551,14 +581,15 @@ the reconciler.
 
 Shows available shortcuts, for example, `m` for `mark`.
 
-### --reconciled-status, -R
+### reconciled status
 
-The reconciled status option will go through all your cached entries and
-compare to ledger's `--cleared` totals to see if things have gotten out
-of sync somehow.
+`ledgerbil reconcile --status` (or `-s`, or the deprecated
+`--reconciled-status`/`-R` switch) will go through all your cached
+entries and compare to ledger's `--cleared` totals to see if things
+have gotten out of sync somehow.
 
 Note that where the interactive reconciler only uses
-`reconciler_cache_file`, `--reconciled-status` needs more stuff
+`reconciler_cache_file`, `--status` needs more stuff
 configured in `ledgerbil.toml` so that ledgerbil can run ledger as an
 external program.
 
@@ -567,7 +598,7 @@ external program.
 The ledgershell programs use ledger to read and report on your data in
 different ways. None of them modify your data.
 
-(`portfolio` is listed with "other commands", but isn't a ledgershell
+(`portfolio` is listed with these, but isn't a ledgershell
 program, and currently has nothing to do with ledger or ledger data.)
 
 There is little documentation other than the code and `--help`, which is
@@ -590,11 +621,18 @@ relative to the file's own directory.
     ledgerbil.toml
 ```
 
+`journal_file` and `schedule_file` set the default files for the
+`reconcile`, `sort` and `schedule` commands, so `-f` and
+`SCHEDULE_FILE` can be left out. A `-f` given on the command line
+replaces the default rather than adding to it. (The deprecated legacy
+switches don't use these defaults.)
+
 ledgerbil looks for the file in this order:
 
-1. the path in the `LEDGERBIL_CONFIG` environment variable
-2. `ledgerbil.toml` in the current directory or any parent directory
-3. `~/.config/ledgerbil/config.toml` (or under `$XDG_CONFIG_HOME`), which
+1. the path given with `--config PATH` (before or after the command)
+2. the path in the `LEDGERBIL_CONFIG` environment variable
+3. `ledgerbil.toml` in the current directory or any parent directory
+4. `~/.config/ledgerbil/config.toml` (or under `$XDG_CONFIG_HOME`), which
    can be a symlink to your real file, so ledgerbil finds it from any
    directory:
 
@@ -614,10 +652,10 @@ If you used `ledgerbil/settings.py` before, see
 ### grid
 
 ```
-usage: ledgerbil grid [-h] [-y | -m] [-b DATE] [-e DATE] [-p PERIOD]
-                      [--current] [--depth N] [--payees] [--net-worth]
-                      [--limit-rows N] [-T] [-s SORT] [-t] [--csv] [--tab]
-                      [--no-color]
+usage: ledgerbil grid [-h] [--config PATH] [-y | -m] [-b DATE] [-e DATE]
+                      [-p PERIOD] [--current] [--depth N] [--payees]
+                      [--net-worth] [--limit-rows N] [-T] [-s SORT] [-t]
+                      [--csv] [--tab] [--no-color]
 
 Show ledger balance report in tabular form with years or months as the
 columns. Begin, end, and period params are handled as ledger interprets
@@ -642,45 +680,47 @@ any accounts, ledger gives odd results for the query used by ledgerbil:
 
 register --group-by '(payee)' --collapse --subtotal --depth 1
 
-optional arguments:
-  -h, --help                  show this help message and exit
-  -y, --year                  year grid (default)
-  -m, --month                 month grid
-  -b DATE, --begin DATE       begin date
-  -e DATE, --end DATE         end date
-  -p PERIOD, --period PERIOD  period expression
-  --current                   exclude future transactions
-  --depth N                   limit the depth of account tree for
-                              account reports
-  --payees                    show results by payee (results may be
-                              nonsensical if you do not specify
-                              accounts, e.g. expenses)
-  --net-worth                 show net worth at end of periods
-  --limit-rows N              limit the number of rows shown to top N
-  -T, --total-only            show only the total column
-  -s SORT, --sort SORT        sort by specified column header, or "row"
-                              to sort by account or payee (default: by
-                              total)
-  -t, --transpose             transpose columns and rows
-  --csv                       output as csv
-  --tab                       output as tsv (tab-delimited)
-  --no-color                  output without color
+options:
+  -h, --help           show this help message and exit
+  --config PATH        ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG and
+                       looking in the current directory and its parents
+  -y, --year           year grid (default)
+  -m, --month          month grid
+  -b, --begin DATE     begin date
+  -e, --end DATE       end date
+  -p, --period PERIOD  period expression
+  --current            exclude future transactions
+  --depth N            limit the depth of account tree for account reports
+  --payees             show results by payee (results may be nonsensical if
+                       you do not specify accounts, e.g. expenses)
+  --net-worth          show net worth at end of periods
+  --limit-rows N       limit the number of rows shown to top N
+  -T, --total-only     show only the total column
+  -s, --sort SORT      sort by specified column header, or "row" to sort by
+                       account or payee (default: by total)
+  -t, --transpose      transpose columns and rows
+  --csv                output as csv
+  --tab                output as tsv (tab-delimited)
+  --no-color           output without color
 ```
 
 ### investments (or inv)
 
 ```
-usage: ledgerbil inv [-h] [-a ACCOUNTS] [-e DATE] [-c]
+usage: ledgerbil investments [-h] [--config PATH] [-a ACCOUNTS] [-e DATE] [-c]
 
 Viewing shares with --exchange is kind of weird in ledger. This creates
 a report that shows share totals and dollar amounts in a nicer way.
 
-optional arguments:
-  -h, --help                        show this help message and exit
-  -a ACCOUNTS, --accounts ACCOUNTS  balances for specified accounts
-                                    (default: 401k or ira or mutual)
-  -e DATE, --end DATE               end date (default: tomorrow)
-  -c, --command                     print ledger commands used
+options:
+  -h, --help               show this help message and exit
+  --config PATH            ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG
+                           and looking in the current directory and its
+                           parents
+  -a, --accounts ACCOUNTS  balances for specified accounts (default: 401k or
+                           ira or mutual)
+  -e, --end DATE           end date (default: tomorrow)
+  -c, --command            print ledger commands used
 ```
 
 ### pass (passthrough to ledger)
@@ -689,14 +729,16 @@ This is useful for running ledger against the sample files included
 in this repo, e.g. from the `sample` directory.
 
 ```
-usage: ledgerbil pass [-h] [--command]
+usage: ledgerbil pass [-h] [--config PATH] [--command]
 
 Pass through args to ledger, running ledger with config from
 ledgerbil.toml
 
-optional arguments:
-  -h, --help  show this help message and exit
-  --command   print ledger command used
+options:
+  -h, --help     show this help message and exit
+  --config PATH  ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG and
+                 looking in the current directory and its parents
+  --command      print ledger command used
 ```
 
 ### portfolio (or port)
@@ -735,33 +777,31 @@ It is currently a breathtakingly manual process to add data to the
 it, even if it made any sense.
 
 ```
-usage: ledgerbil port [-h] [-a REGEX] [-L LABELS] [-c] [-C] [-s SORT] [-H]
-                      [-l]
+usage: ledgerbil portfolio [-h] [--config PATH] [-a REGEX] [-L LABELS] [-c]
+                           [-C] [-s SORT] [-H] [-l]
 
 Portfolio! This is currently independent of ledger data although
 eventually some integration would be swell. Uses a json data file
 to give you a simple yearly view of your investing portfolio.
 
-optional arguments:
-  -h, --help                  show this help message and exit
-  -a REGEX, --accounts REGEX  include accounts that match this regex,
-                              default = .* (all)
-  -L LABELS, --labels LABELS  include accounts that match these labels
-  -c, --compare               compare accounts or labels
-                              (if --labels, will group by labels)
-  -C, --compare-accounts      compare accounts only
-                              (labels still modifies included accounts)
-  -s SORT, --sort SORT        sort comparison report by:
-                                v (alue)
-                                g (ain value)
-                                y (ears)
-                                a (ll years gain) default
-                                1 (year gain)
-                                3 (year gain)
-                                5 (year gain)
-                                10 (year gain)
-  -H, --history               show account history
-  -l, --list                  list account names and labels
+options:
+  -h, --help              show this help message and exit
+  --config PATH           ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG and looking in the current directory and its parents
+  -a, --accounts REGEX    include accounts that match this regex, default = .* (all)
+  -L, --labels LABELS     include accounts that match these labels
+  -c, --compare           compare accounts or labels (if --labels, will group by labels)
+  -C, --compare-accounts  compare accounts only (labels still modifies included accounts)
+  -s, --sort SORT         sort comparison report by:
+                          	v (alue)
+                          	g (ain value)
+                          	y (ears)
+                          	a (ll years gain) default
+                          	1 (year gain)
+                          	3 (year gain)
+                          	5 (year gain)
+                          	10 (year gain)
+  -H, --history           show account history
+  -l, --list              list account names and labels
 ```
 
 ### license

@@ -1,54 +1,305 @@
+from pathlib import Path
 from unittest import mock
 
+import pytest
+
 from .. import __main__ as main
+from .. import settings_getter
+
+# add_parser binds each module's run function as the parser's func when the
+# parser is built, so patching run before calling main.main is enough
 
 
-@mock.patch("ledgerbil.__main__.ledgerbil.main")
-def test_main_ledgerbil(mock_ledgerbil_main):
-    main.main([])
-    mock_ledgerbil_main.assert_called_once_with([])
-    main.main(["-r", "blah", "-f", "fubar"])
-    mock_ledgerbil_main.assert_called_with(["-r", "blah", "-f", "fubar"])
+@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil")
+def test_no_args_prints_help(mock_run, capsys):
+    assert main.main([]) == 0
+    assert capsys.readouterr().out.startswith("usage: ledgerbil")
+    mock_run.assert_not_called()
 
 
-def test_main_ledgerbil_returns_error_code():
+@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil")
+def test_argv_none_uses_sys_argv(mock_run):
+    with mock.patch("sys.argv", ["/script", "reconcile", "-s"]):
+        main.main()
+    assert mock_run.call_args.args[0].reconciled_status
+
+
+@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil", return_value=3)
+def test_legacy_options(mock_run):
+    assert main.main(["-r", "blah", "-f", "fubar", "-f", "two"]) == 3
+    args = mock_run.call_args.args[0]
+    assert args.subcommand is None
+    assert args.reconcile == "blah"
+    assert args.file == ["fubar", "two"]
+
+
+def test_legacy_returns_error_code():
     assert main.main(["-r", "borogoves"]) == 1
 
 
-@mock.patch("ledgerbil.__main__.grid.main")
-def test_main_grid(mock_grid_main):
-    main.main(["grid"])
-    mock_grid_main.assert_called_once_with([])
-    main.main(["grid", "-a", "blah"])
-    mock_grid_main.assert_called_with(["-a", "blah"])
+def test_legacy_unrecognized_argument():
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(["-f", "fubar", "--bogus"])
+    assert excinfo.value.code == 2
 
 
-@mock.patch("ledgerbil.__main__.investments.main")
-def test_main_investments_with_argv_none(mock_investments_main):
-    with mock.patch("sys.argv", ["/script", "inv"]):
-        main.main()
-    mock_investments_main.assert_called_once_with([])
+core_defaults = {
+    "file": [],
+    "sort": False,
+    "reconcile": None,
+    "reconciled_status": False,
+    "schedule": None,
+    "next_scheduled_date": False,
+}
 
 
-@mock.patch("ledgerbil.__main__.investments.main")
-def test_main_investments(mock_investments_main):
-    main.main(["inv"])
-    mock_investments_main.assert_called_once_with([])
-    main.main(["investments", "-a", "blah", "-e", "fubar"])
-    mock_investments_main.assert_called_with(["-a", "blah", "-e", "fubar"])
+@pytest.mark.parametrize(
+    "argv, expected",
+    [
+        (
+            ["reconcile", "cash", "-f", "a.ldg"],
+            {"reconcile": "cash", "file": ["a.ldg"]},
+        ),
+        (
+            ["reconcile", "cash", "-f", "a.ldg", "-f", "b.ldg"],
+            {"reconcile": "cash", "file": ["a.ldg", "b.ldg"]},
+        ),
+        (["reconcile", "-s"], {"reconciled_status": True}),
+        (["reconcile", "--status"], {"reconciled_status": True}),
+        (
+            ["reconcile", "--status", "-f", "a.ldg"],
+            {"reconciled_status": True, "file": ["a.ldg"]},
+        ),
+        (["sort", "--file", "a.ldg"], {"sort": True, "file": ["a.ldg"]}),
+        (
+            ["schedule", "s.ldg", "-f", "a.ldg"],
+            {"schedule": "s.ldg", "file": ["a.ldg"]},
+        ),
+        (
+            ["schedule", "s.ldg", "-f", "a.ldg", "--sort"],
+            {"schedule": "s.ldg", "file": ["a.ldg"], "sort": True},
+        ),
+        (
+            ["schedule", "s.ldg", "-n"],
+            {"schedule": "s.ldg", "next_scheduled_date": True},
+        ),
+        (
+            ["schedule", "s.ldg", "--next-date"],
+            {"schedule": "s.ldg", "next_scheduled_date": True},
+        ),
+    ],
+)
+@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil", return_value=5)
+def test_core_commands(mock_run, argv, expected):
+    assert main.main(argv) == 5
+    args = mock_run.call_args.args[0]
+    for key, default in core_defaults.items():
+        assert getattr(args, key) == expected.get(key, default), key
 
 
-@mock.patch("ledgerbil.__main__.passthrough.main")
-def test_main_passthrough(mock_passthrough_main):
-    main.main(["pass"])
-    mock_passthrough_main.assert_called_once_with([])
-    main.main(["pass", "argle", "bargle"])
-    mock_passthrough_main.assert_called_with(["argle", "bargle"])
+@pytest.fixture
+def no_default_files(sample_settings):
+    del sample_settings.JOURNAL_FILE
+    del sample_settings.SCHEDULE_FILE
 
 
-@mock.patch("ledgerbil.__main__.portfolio.main")
-def test_main_portfolio(mock_portfolio_main):
-    main.main(["port"])
-    mock_portfolio_main.assert_called_once_with([])
-    main.main(["portfolio", "-a", "argh"])
-    mock_portfolio_main.assert_called_with(["-a", "argh"])
+@pytest.mark.usefixtures("no_default_files")
+def test_schedule_without_file_or_next_date_is_error(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(["schedule", "s.ldg"])
+    assert excinfo.value.code == 2
+    assert "-f/--file (or set journal_file" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("no_default_files")
+def test_schedule_without_schedule_file_is_error(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(["schedule", "-f", "a.ldg"])
+    assert excinfo.value.code == 2
+    assert "SCHEDULE_FILE (or set schedule_file" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv, expected",
+    [
+        (["reconcile", "cash"], {"reconcile": "cash", "file": ["JOURNAL"]}),
+        (["reconcile", "-s"], {"reconciled_status": True}),
+        (["sort"], {"sort": True, "file": ["JOURNAL"]}),
+        (["schedule"], {"schedule": "SCHEDULE", "file": ["JOURNAL"]}),
+        (
+            ["schedule", "s.ldg", "-n"],
+            {"schedule": "s.ldg", "next_scheduled_date": True},
+        ),
+        (
+            ["schedule", "-n"],
+            {"schedule": "SCHEDULE", "next_scheduled_date": True},
+        ),
+        (
+            ["schedule", "-f", "a.ldg", "-S"],
+            {"schedule": "SCHEDULE", "file": ["a.ldg"], "sort": True},
+        ),
+    ],
+)
+@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil", return_value=5)
+def test_core_commands_default_files(mock_run, argv, expected, sample_settings):
+    paths = {
+        "JOURNAL": sample_settings.JOURNAL_FILE,
+        "SCHEDULE": sample_settings.SCHEDULE_FILE,
+    }
+    assert main.main(argv) == 5
+    args = mock_run.call_args.args[0]
+    for key, default in core_defaults.items():
+        value = expected.get(key, default)
+        if isinstance(value, list):
+            value = [paths.get(v, v) for v in value]
+        else:
+            value = paths.get(value, value)
+        assert getattr(args, key) == value, key
+
+
+def test_default_files_are_relative_to_config(sample_settings):
+    assert sample_settings.JOURNAL_FILE == str(
+        Path(sample_settings.LEDGER_DIR) / "journal.ledger"
+    )
+    assert sample_settings.SCHEDULE_FILE.endswith("sample/schedule.ldg")
+
+
+@mock.patch("ledgerbil.ledgerbil.print_next_scheduled_date", return_value=None)
+def test_schedule_next_date_runs(mock_print):
+    main.main(["schedule", "s.ldg", "-n"])
+    mock_print.assert_called_once_with("s.ldg")
+
+
+@pytest.mark.usefixtures("no_default_files")
+@pytest.mark.parametrize("argv", [["reconcile", "cash"], ["sort"]])
+def test_core_commands_require_file(argv, capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(argv)
+    assert excinfo.value.code == 2
+    assert "-f/--file" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv, message",
+    [
+        (["reconcile", "-f", "a.ldg"], "ACCOUNT is required"),
+        (["reconcile", "cash", "-s"], "can't be used with --status"),
+    ],
+)
+def test_reconcile_usage_errors(argv, message, capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(argv)
+    assert excinfo.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv, module, ledger_args",
+    [
+        (
+            ["grid", "expenses", "-p", "2019", "--depth", "2"],
+            "grid",
+            ("expenses",),
+        ),
+        (
+            ["pass", "bal", "-f", "x", "--command"],
+            "passthrough",
+            ("bal", "-f", "x"),
+        ),
+    ],
+)
+def test_passthrough_commands(argv, module, ledger_args):
+    with mock.patch(f"ledgerbil.ledgershell.{module}.run", return_value=7) as mock_run:
+        assert main.main(argv) == 7
+    args, extras = mock_run.call_args.args
+    assert args.subcommand == argv[0]
+    assert extras == ledger_args
+
+
+def test_grid_args_parsed():
+    with mock.patch("ledgerbil.ledgershell.grid.run") as mock_run:
+        main.main(["grid", "-m", "--depth", "2"])
+    args = mock_run.call_args.args[0]
+    assert args.month
+    assert args.depth == 2
+
+
+@pytest.mark.parametrize(
+    "argv, target",
+    [
+        (["inv"], "ledgerbil.ledgershell.investments.run"),
+        (
+            ["investments", "-a", "blah", "-e", "fubar"],
+            "ledgerbil.ledgershell.investments.run",
+        ),
+        (["port"], "ledgerbil.portfolio.run"),
+        (["portfolio", "-a", "argh"], "ledgerbil.portfolio.run"),
+    ],
+)
+def test_other_commands(argv, target):
+    with mock.patch(target, return_value=None) as mock_run:
+        assert main.main(argv) is None
+    mock_run.assert_called_once()
+    assert len(mock_run.call_args.args) == 1
+
+
+def test_investments_args_parsed():
+    with mock.patch("ledgerbil.ledgershell.investments.run") as mock_run:
+        main.main(["inv", "-a", "blah", "-e", "fubar"])
+    args = mock_run.call_args.args[0]
+    assert (args.accounts, args.end) == ("blah", "fubar")
+
+
+def test_non_passthrough_command_rejects_unknown_args():
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(["inv", "--bogus"])
+    assert excinfo.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "argv, command",
+    [
+        (["-f", "x", "reconcile", "-s"], "reconcile"),
+        (["-S", "sort", "-f", "x"], "sort"),
+    ],
+)
+def test_options_before_command_rejected(argv, command, capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(argv)
+    assert excinfo.value.code == 2
+    assert f"can't be combined with the {command} command" in capsys.readouterr().err
+
+
+@pytest.fixture
+def other_config(tmp_path):
+    config = tmp_path / "other.toml"
+    config.write_text('investment_default_accounts = "from other config"\n')
+    return str(config)
+
+
+@pytest.mark.parametrize(
+    "position",
+    ["before", "before_equals", "after"],
+)
+def test_config_option(other_config, position):
+    argv = {
+        "before": ["--config", other_config, "inv"],
+        "before_equals": [f"--config={other_config}", "inv"],
+        "after": ["inv", "--config", other_config],
+    }[position]
+    with mock.patch("ledgerbil.ledgershell.investments.run") as mock_run:
+        main.main(argv)
+    # loaded before the parser was built, so it supplies the default
+    assert mock_run.call_args.args[0].accounts == "from other config"
+    assert settings_getter.get_setting("INVESTMENT_DEFAULT_ACCOUNTS") == (
+        "from other config"
+    )
+
+
+def test_config_option_with_legacy_options(other_config):
+    with mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil") as mock_run:
+        main.main(["--config", other_config, "-R"])
+    assert mock_run.call_args.args[0].reconciled_status
+    assert settings_getter.get_setting("INVESTMENT_DEFAULT_ACCOUNTS") == (
+        "from other config"
+    )

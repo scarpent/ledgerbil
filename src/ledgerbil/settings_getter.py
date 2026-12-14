@@ -2,9 +2,10 @@
 
 The config file is found, in order of precedence, at:
 
-1. the path in the LEDGERBIL_CONFIG environment variable
-2. ledgerbil.toml in the current directory or any parent directory
-3. $XDG_CONFIG_HOME/ledgerbil/config.toml (default ~/.config/...)
+1. the path given with the --config option
+2. the path in the LEDGERBIL_CONFIG environment variable
+3. ledgerbil.toml in the current directory or any parent directory
+4. $XDG_CONFIG_HOME/ledgerbil/config.toml (default ~/.config/...)
 
 If none is found, built-in defaults are used, which is enough for
 sorting, the scheduler and most of the reconciler. The settings.py
@@ -125,6 +126,15 @@ def settings_from_config(raw, config_dir):
     return SimpleNamespace(**values)
 
 
+def use_config(path):
+    """Load settings from path, ahead of any other config (--config)."""
+    global settings
+    try:
+        settings = load_config(path)
+    except FileNotFoundError:
+        raise SystemExit(f"ledgerbil: config file not found: {path}") from None
+
+
 def get_settings():
     global settings
     if settings is _NOT_LOADED:
@@ -167,6 +177,7 @@ def require_setting(setting):
     raise SystemExit(
         f"ledgerbil: {setting} is not configured: no {CONFIG_FILENAME} found.\n"
         f"ledgerbil looked for:\n"
+        f"  --config (not given)\n"
         f"  ${CONFIG_ENV_VAR} (not set)\n"
         f"  {CONFIG_FILENAME} in {Path.cwd()} or a parent directory\n"
         f"  {user_config_file()}\n"

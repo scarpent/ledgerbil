@@ -23,6 +23,8 @@ EMPTY_VALUE = ""
 
 
 def get_grid_report(args, ledger_args):
+    if args.tab:
+        args.csv = True
     unit = "month" if args.month else "year"
     period_names, current_period = get_period_names(args, ledger_args, unit)
     if not period_names:
@@ -477,42 +479,61 @@ def get_grid(row_headers, columns):
     return grid
 
 
-def get_args(args):
-    program = "ledgerbil grid"
-    description = dedent("""\
-        Show ledger balance report in tabular form with years or months as the
-        columns. Begin, end, and period params are handled as ledger interprets
-        them, and all arguments not defined here are passed through to ledger.
+DESCRIPTION = dedent("""\
+    Show ledger balance report in tabular form with years or months as the
+    columns. Begin, end, and period params are handled as ledger interprets
+    them, and all arguments not defined here are passed through to ledger.
 
-        Don't specify bal, balance, reg, or register!
+    Don't specify bal, balance, reg, or register!
 
-        e.g. ledgerbil grid expenses -p 'last 2 years' will show expenses for
-        last two years with separate columns for the years.
+    e.g. ledgerbil grid expenses -p 'last 2 years' will show expenses for
+    last two years with separate columns for the years.
 
-        Begin and end dates only determine the range for which periods will be
-        reported. They do not limit included entries within a period. For
-        example, with --year periods, specifying --end 2018/07/01 will cause
-        all of 2018 to be included.
+    Begin and end dates only determine the range for which periods will be
+    reported. They do not limit included entries within a period. For
+    example, with --year periods, specifying --end 2018/07/01 will cause
+    all of 2018 to be included.
 
-        Currently supports ledger --flat reports. (Although you don't specify
-        --flat.)
+    Currently supports ledger --flat reports. (Although you don't specify
+    --flat.)
 
-        Payee reports will also pass through ledger arguments. It is best to
-        specify an account to constrain the query, e.g. expenses. If not given
-        any accounts, ledger gives odd results for the query used by ledgerbil:
+    Payee reports will also pass through ledger arguments. It is best to
+    specify an account to constrain the query, e.g. expenses. If not given
+    any accounts, ledger gives odd results for the query used by ledgerbil:
 
-        register --group-by '(payee)' --collapse --subtotal --depth 1
-    """)
-    parser = argparse.ArgumentParser(
-        prog=program,
-        description=description,
-        allow_abbrev=False,
-        formatter_class=(
-            lambda prog: argparse.RawDescriptionHelpFormatter(
-                prog, max_help_position=40
-            )
-        ),
+    register --group-by '(payee)' --collapse --subtotal --depth 1
+""")
+
+PARSER_OPTIONS = {
+    "description": DESCRIPTION,
+    "allow_abbrev": False,
+    "formatter_class": (
+        lambda prog: argparse.RawDescriptionHelpFormatter(prog, max_help_position=40)
+    ),
+}
+
+
+def add_parser(subparsers, parents=()):
+    parser = subparsers.add_parser(
+        "grid",
+        parents=parents,
+        help="ledger reports in year/month tables",
+        **PARSER_OPTIONS,
     )
+    add_arguments(parser)
+    parser.set_defaults(func=run, passthrough=True)
+
+
+def get_args(args):
+    parser = argparse.ArgumentParser(prog="ledgerbil grid", **PARSER_OPTIONS)
+    add_arguments(parser)
+    # workaround for problems with nargs=argparse.REMAINDER
+    # see: https://bugs.python.org/issue17050
+    args, ledger_args = parser.parse_known_args(args)
+    return args, tuple(ledger_args)
+
+
+def add_arguments(parser):
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "-y", "--year", action="store_true", default=True, help="year grid (default)"
@@ -598,20 +619,16 @@ def get_args(args):
         "--no-color", action="store_true", default=False, help="output without color"
     )
 
-    # workaround for problems with nargs=argparse.REMAINDER
-    # see: https://bugs.python.org/issue17050
-    args, ledger_args = parser.parse_known_args(args)
-    if args.tab and not args.csv:
-        args.csv = True
-    return args, tuple(ledger_args)
 
-
-def main(argv=None):
-    args, ledger_args = get_args(argv or [])
-
+def run(args, ledger_args=()):
     report = get_grid_report(args, ledger_args)
 
     if args.no_color and not args.csv:
         report = Colorable.get_plain_string(report)
 
     print(report, end="")
+
+
+def main(argv=None):
+    args, ledger_args = get_args(argv or [])
+    return run(args, ledger_args)
