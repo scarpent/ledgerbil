@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 
+from ledgerbil import __main__ as main
 from ledgerbil import settings_getter
 from ledgerbil.colorable import Colorable
 from ledgerbil.ledgershell import grid
@@ -16,14 +17,14 @@ def grid_settings(sample_settings):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_period_names_years(mock_ledger_output):
+def test_get_period_names_years(mock_ledger_output, parse_cli):
     output = dedent("""\
         2017 - 2017          <Total>                    0         0
         2018 - 2018          <Total>                    0         0""")
     mock_ledger_output.return_value = output
 
     timestuff = "--begin banana --end eggplant --period pear"
-    args, ledger_args = grid.get_args(f"{timestuff} lettuce".split())
+    args, ledger_args = parse_cli("grid", *f"{timestuff} lettuce".split())
     expected = (("2017", "2018"), None)
     actual = grid.get_period_names(args, ledger_args)
     assert actual == expected
@@ -36,15 +37,15 @@ def test_get_period_names_years(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_period_names_months(mock_ledger_output):
+def test_get_period_names_months(mock_ledger_output, parse_cli):
     output = dedent("""\
         2017/11 - 2017/11       <Total>                  0         0
         2017/12 - 2017/12       <Total>                  0         0
 
         2018/01 - 2018/01       <Total>                  0         0""")
     mock_ledger_output.return_value = output
-    args, ledger_args = grid.get_args(
-        ["--begin", "banana", "--end", "eggplant", "--period", "pear", "lettuce"]
+    args, ledger_args = parse_cli(
+        "grid", "--begin", "banana", "--end", "eggplant", "--period", "pear", "lettuce"
     )
     expected = (("2017/11", "2017/12", "2018/01"), None)
     actual = grid.get_period_names(args, ledger_args, "month")
@@ -69,7 +70,9 @@ def test_get_period_names_months(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_period_names_months_different_format(mock_ledger_output, sample_settings):
+def test_get_period_names_months_different_format(
+    mock_ledger_output, sample_settings, parse_cli
+):
     sample_settings.NETWORTH_ACCOUNTS = "(^bar ^fu)"
     sample_settings.DATE_FORMAT_MONTH = "%Y-%m"
     output = dedent("""\
@@ -78,8 +81,8 @@ def test_get_period_names_months_different_format(mock_ledger_output, sample_set
 
         2018-01 - 2018-01       <Total>                  0         0""")
     mock_ledger_output.return_value = output
-    args, ledger_args = grid.get_args(
-        ["--begin", "banana", "--end", "eggplant", "--period", "pear", "lettuce"]
+    args, ledger_args = parse_cli(
+        "grid", "--begin", "banana", "--end", "eggplant", "--period", "pear", "lettuce"
     )
     expected = (("2017-11", "2017-12", "2018-01"), None)
     actual = grid.get_period_names(args, ledger_args, "month")
@@ -104,7 +107,7 @@ def test_get_period_names_months_different_format(mock_ledger_output, sample_set
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_period_names_months_with_current(mock_ledger_output, clock):
+def test_get_period_names_months_with_current(mock_ledger_output, clock, parse_cli):
     clock.today = date(2017, 12, 15)
     output = dedent("""\
         2017/11 - 2017/11       <Total>                  0         0
@@ -113,17 +116,16 @@ def test_get_period_names_months_with_current(mock_ledger_output, clock):
                                 <Total>                  0         0
         2018/01 - 2018/01       <Total>                  0         0""")
     mock_ledger_output.return_value = output
-    args, ledger_args = grid.get_args(
-        [
-            "--begin",
-            "banana",
-            "--end",
-            "eggplant",
-            "--period",
-            "pear",
-            "lettuce",
-            "--current",
-        ]
+    args, ledger_args = parse_cli(
+        "grid",
+        "--begin",
+        "banana",
+        "--end",
+        "eggplant",
+        "--period",
+        "pear",
+        "lettuce",
+        "--current",
     )
     expected = (("2017/11", "2017/12"), "2017/12")
     actual = grid.get_period_names(args, ledger_args, "month")
@@ -148,7 +150,9 @@ def test_get_period_names_months_with_current(mock_ledger_output, clock):
 
 
 @mock.patch.object(grid, "get_ledger_output")
-def test_get_period_names_months_with_current_not_found(mock_ledger_output, clock):
+def test_get_period_names_months_with_current_not_found(
+    mock_ledger_output, clock, parse_cli
+):
     clock.today = date(2019, 12, 15)
     output = dedent("""\
         2017/11 - 2017/11       <Total>                  0         0
@@ -156,17 +160,16 @@ def test_get_period_names_months_with_current_not_found(mock_ledger_output, cloc
 
         2018/01 - 2018/01       <Total>                  0         0""")
     mock_ledger_output.return_value = output
-    args, ledger_args = grid.get_args(
-        [
-            "--begin",
-            "banana",
-            "--end",
-            "eggplant",
-            "--period",
-            "pear",
-            "lettuce",
-            "--current",
-        ]
+    args, ledger_args = parse_cli(
+        "grid",
+        "--begin",
+        "banana",
+        "--end",
+        "eggplant",
+        "--period",
+        "pear",
+        "lettuce",
+        "--current",
     )
     expected = (("2017/11", "2017/12", "2018/01"), None)
     actual = grid.get_period_names(args, ledger_args, "month")
@@ -402,7 +405,7 @@ def test_get_column_payees(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_column_payees")
-def test_get_columns_payees(mock_get_column_payees):
+def test_get_columns_payees(mock_get_column_payees, parse_cli):
     bratwurst_column = {"zig": 17.37, "zag": 6.50}
     knockwurst_column = {"blitz": 28.19, "krieg": 500.10}
     mock_get_column_payees.side_effect = [bratwurst_column, knockwurst_column]
@@ -410,7 +413,7 @@ def test_get_columns_payees(mock_get_column_payees):
     expected_columns = {"bratwurst": bratwurst_column, "knockwurst": knockwurst_column}
     expected_payees = {"zig", "zag", "blitz", "krieg"}
 
-    args, ledger_args = grid.get_args(["--payees", "fu", "bar"])
+    args, ledger_args = parse_cli("grid", "--payees", "fu", "bar")
     period_names = ("bratwurst", "knockwurst")
 
     payees, columns = grid.get_columns(args, ledger_args, period_names)
@@ -514,7 +517,7 @@ def test_get_column_networth_only_assets(mock_ledger_output):
 
 
 @mock.patch.object(grid, "get_column_networth")
-def test_get_columns_networth_and_current(mock_get_column_networth):
+def test_get_columns_networth_and_current(mock_get_column_networth, parse_cli):
     fred_column = {"net worth": 11.23}
     barney_column = {"net worth": 44.56}
     mock_get_column_networth.side_effect = [fred_column, barney_column]
@@ -522,7 +525,7 @@ def test_get_columns_networth_and_current(mock_get_column_networth):
     expected_columns = {"fred": fred_column, "barney": barney_column}
     expected_row_headers = {"net worth"}
 
-    args, ledger_args = grid.get_args(["--net-worth"])
+    args, ledger_args = parse_cli("grid", "--net-worth")
     period_names = ("fred", "barney")
 
     row_headers, columns = grid.get_columns(
@@ -537,7 +540,7 @@ def test_get_columns_networth_and_current(mock_get_column_networth):
 
 
 @mock.patch.object(grid, "get_column_accounts")
-def test_get_columns(mock_get_column_accounts):
+def test_get_columns(mock_get_column_accounts, parse_cli):
     lemon_column = {
         "expenses: car: gas": 17.37,
         "expenses: car: maintenance": 6.50,
@@ -558,7 +561,7 @@ def test_get_columns(mock_get_column_accounts):
         "expenses: widgets",
     }
 
-    args, ledger_args = grid.get_args(["salt!"])
+    args, ledger_args = parse_cli("grid", "salt!")
     period_names = ("lemon", "lime")
 
     accounts, columns = grid.get_columns(args, ledger_args, period_names)
@@ -571,7 +574,7 @@ def test_get_columns(mock_get_column_accounts):
 
 
 @mock.patch.object(grid, "get_column_accounts")
-def test_get_columns_with_current(mock_get_column_accounts):
+def test_get_columns_with_current(mock_get_column_accounts, parse_cli):
     lemon_column = {"expenses: widgets": 1001.78}
     lime_column = {"expenses: unicorns": -10123.55}
     mock_get_column_accounts.side_effect = [lemon_column, lime_column]
@@ -579,7 +582,7 @@ def test_get_columns_with_current(mock_get_column_accounts):
     expected_columns = {"lemon": lemon_column, "lime": lime_column}
     expected_accounts = {"expenses: unicorns", "expenses: widgets"}
 
-    args, ledger_args = grid.get_args(["salt!"])
+    args, ledger_args = parse_cli("grid", "salt!")
     period_names = ("lemon", "lime")
 
     accounts, columns = grid.get_columns(
@@ -869,7 +872,9 @@ def test_get_flat_report_single_row_and_column():
 @mock.patch.object(grid, "get_rows")
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
-def test_get_grid_report_month(mock_pnames, mock_cols, mock_rows, mock_report):
+def test_get_grid_report_month(
+    mock_pnames, mock_cols, mock_rows, mock_report, parse_cli
+):
     period_names, row_headers, columns, rows, flat_report = (
         ("garlic", "paprika"),
         "fennel",
@@ -883,7 +888,7 @@ def test_get_grid_report_month(mock_pnames, mock_cols, mock_rows, mock_report):
     mock_rows.return_value = rows
     mock_report.return_value = flat_report
 
-    args, ledger_args = grid.get_args(["--month", "nutmeg", "--transpose"])
+    args, ledger_args = parse_cli("grid", "--month", "nutmeg", "--transpose")
     assert grid.get_grid_report(args, ledger_args) == flat_report
     mock_pnames.assert_called_once_with(args, ledger_args, "month")
     mock_cols.assert_called_once_with(args, ledger_args, period_names, None)
@@ -897,7 +902,9 @@ def test_get_grid_report_month(mock_pnames, mock_cols, mock_rows, mock_report):
 @mock.patch.object(grid, "get_rows")
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
-def test_get_grid_report_year(mock_pnames, mock_cols, mock_rows, mock_report):
+def test_get_grid_report_year(
+    mock_pnames, mock_cols, mock_rows, mock_report, parse_cli
+):
     # this test wants to make sure unit was set correctly, along
     # with passing through args depth, payee, and limit appropriately
     period_names, row_headers, columns, flat_report = (
@@ -912,18 +919,17 @@ def test_get_grid_report_year(mock_pnames, mock_cols, mock_rows, mock_report):
     mock_report.return_value = flat_report
 
     # -y defaults to True so could also be a test without -y and -m
-    args, ledger_args = grid.get_args(
-        [
-            "--year",
-            "nutmeg",
-            "--depth",
-            "5",
-            "--limit-rows",
-            "20",
-            "--payees",
-            "--sort",
-            "cloves",
-        ]
+    args, ledger_args = parse_cli(
+        "grid",
+        "--year",
+        "nutmeg",
+        "--depth",
+        "5",
+        "--limit-rows",
+        "20",
+        "--payees",
+        "--sort",
+        "cloves",
     )
     assert grid.get_grid_report(args, ledger_args) == flat_report
     mock_pnames.assert_called_once_with(args, ledger_args, "year")
@@ -938,7 +944,7 @@ def test_get_grid_report_year(mock_pnames, mock_cols, mock_rows, mock_report):
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_flat_transposed(
-    mock_pnames, mock_cols, mock_rows, mock_report
+    mock_pnames, mock_cols, mock_rows, mock_report, parse_cli
 ):
     period_names, row_headers, columns = (
         ("garlic", "paprika"),
@@ -950,7 +956,7 @@ def test_get_grid_report_flat_transposed(
     mock_pnames.return_value = (period_names, None)
     mock_cols.return_value = (row_headers, columns)
 
-    args, ledger_args = grid.get_args([])
+    args, ledger_args = parse_cli("grid")
     grid.get_grid_report(args, ledger_args)
 
     expected_rows = [[6, 9, 3], [4, 7, 1], [5, 8, 2]]
@@ -963,7 +969,7 @@ def test_get_grid_report_flat_transposed(
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_csv(
-    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
+    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report, parse_cli
 ):
     rows = [[1, 2, 3], ["a", "b", "c"], [4, "", 6]]
     mock_pnames.return_value = ("ra", "dar")
@@ -971,7 +977,7 @@ def test_get_grid_report_csv(
     mock_rows.return_value = rows
     mock_csv_report.return_value = "csv,report\n"
 
-    args, ledger_args = grid.get_args(["--csv", "--transpose"])
+    args, ledger_args = parse_cli("grid", "--csv", "--transpose")
     grid_report_output = grid.get_grid_report(args, ledger_args)
 
     expected_rows = [[3, 1, 2], ["c", "a", "b"], [6, 4, ""]]
@@ -986,7 +992,7 @@ def test_get_grid_report_csv(
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_csv_transposed(
-    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
+    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report, parse_cli
 ):
     rows = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
     mock_pnames.return_value = ("ra", "dar")
@@ -994,7 +1000,7 @@ def test_get_grid_report_csv_transposed(
     mock_rows.return_value = rows
     mock_csv_report.return_value = "csv,report\n"
 
-    args, ledger_args = grid.get_args(["--csv"])
+    args, ledger_args = parse_cli("grid", "--csv")
     grid_report_output = grid.get_grid_report(args, ledger_args)
 
     expected_rows = [[3, 6, 9], [1, 4, 7], [2, 5, 8]]
@@ -1009,7 +1015,7 @@ def test_get_grid_report_csv_transposed(
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_tab(
-    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
+    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report, parse_cli
 ):
     rows = [[1, 2, 3], ["a", "b", "c"], [4, "", 6]]
     mock_pnames.return_value = ("ra", "dar")
@@ -1017,7 +1023,7 @@ def test_get_grid_report_tab(
     mock_rows.return_value = rows
     mock_csv_report.return_value = "csv,report\n"
 
-    args, ledger_args = grid.get_args(["--csv", "--tab", "--transpose"])
+    args, ledger_args = parse_cli("grid", "--csv", "--tab", "--transpose")
     grid_report_output = grid.get_grid_report(args, ledger_args)
 
     expected_rows = [[3, 1, 2], ["c", "a", "b"], [6, 4, ""]]
@@ -1032,7 +1038,7 @@ def test_get_grid_report_tab(
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_tab_without_csv(
-    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
+    mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report, parse_cli
 ):
     rows = [[1, 2, 3], ["a", "b", "c"], [4, "", 6]]
     mock_pnames.return_value = ("ra", "dar")
@@ -1040,7 +1046,7 @@ def test_get_grid_report_tab_without_csv(
     mock_rows.return_value = rows
     mock_csv_report.return_value = "csv,report\n"
 
-    args, ledger_args = grid.get_args(["--tab", "--transpose"])
+    args, ledger_args = parse_cli("grid", "--tab", "--transpose")
     grid_report_output = grid.get_grid_report(args, ledger_args)
     assert args.csv  # csv is made true
 
@@ -1051,15 +1057,15 @@ def test_get_grid_report_tab_without_csv(
 
 
 @mock.patch.object(grid, "get_ledger_output", return_value="")
-def test_get_grid_report_no_period_names(mock_ledger_output):
+def test_get_grid_report_no_period_names(mock_ledger_output, parse_cli):
     # no results from initial ledger query for periods
-    args, ledger_args = grid.get_args([])
+    args, ledger_args = parse_cli("grid")
     assert grid.get_grid_report(args, ledger_args) == ""
 
 
 @mock.patch.object(grid, "get_columns")
 @mock.patch.object(grid, "get_period_names")
-def test_get_grid_report_no_results(mock_pnames, mock_cols):
+def test_get_grid_report_no_results(mock_pnames, mock_cols, parse_cli):
     """Queries that return period names but not row headers should
     return no results"""
     period_names, row_headers, columns = (("paprika", "garlic"), set(), "tarragon")
@@ -1067,7 +1073,7 @@ def test_get_grid_report_no_results(mock_pnames, mock_cols):
     mock_pnames.return_value = (period_names, "celery")
     mock_cols.return_value = (row_headers, columns)
 
-    args, ledger_args = grid.get_args([])
+    args, ledger_args = parse_cli("grid")
     assert grid.get_grid_report(args, ledger_args) == ""
 
 
@@ -1131,33 +1137,30 @@ def test_get_flat_report_header_lists(test_input, expected):
 
 
 @mock.patch.object(grid, "get_grid_report")
-def test_main(mock_get_grid_report, capsys):
+def test_main(mock_get_grid_report, capsys, parse_cli):
     mock_get_grid_report.return_value = "bananas!"
-    test_args = ("-y", "xyz")
-    args, unknown = grid.get_args(list(test_args))
-    grid.main(list(test_args))
-    mock_get_grid_report.assert_called_once_with(args, (test_args[1],))
+    main.main(["grid", "-y", "xyz"])
+    args, _ = parse_cli("grid", "-y", "xyz")
+    mock_get_grid_report.assert_called_once_with(args, ("xyz",))
     assert capsys.readouterr().out == "bananas!"
 
 
 @mock.patch.object(grid, "get_grid_report")
-def test_main_no_color(mock_get_grid_report, capsys):
+def test_main_no_color(mock_get_grid_report, capsys, parse_cli):
     mock_get_grid_report.return_value = "\x1b[0;33mbananas!\x1b[0m"
-    test_args = ("--no-color",)
-    args, unknown = grid.get_args(list(test_args))
-    grid.main(list(test_args))
+    main.main(["grid", "--no-color"])
+    args, _ = parse_cli("grid", "--no-color")
     mock_get_grid_report.assert_called_once_with(args, ())
     assert capsys.readouterr().out == "bananas!"
 
 
 @mock.patch.object(grid.Colorable, "get_plain_string")
 @mock.patch.object(grid, "get_grid_report")
-def test_main_csv_no_color(mock_get_grid_report, mock_colorable, capsys):
+def test_main_csv_no_color(mock_get_grid_report, mock_colorable, capsys, parse_cli):
     # csv is already not colored so no reason to uncolor
     mock_get_grid_report.return_value = "bananas!"
-    test_args = ("--no-color", "--csv")
-    args, unknown = grid.get_args(list(test_args))
-    grid.main(list(test_args))
+    main.main(["grid", "--no-color", "--csv"])
+    args, _ = parse_cli("grid", "--no-color", "--csv")
     assert not mock_colorable.called
     mock_get_grid_report.assert_called_once_with(args, ())
     assert capsys.readouterr().out == "bananas!"

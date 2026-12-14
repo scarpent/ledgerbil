@@ -29,13 +29,6 @@ def add_parser(subparsers, parents=()):
     parser.set_defaults(func=run, passthrough=True)
 
 
-def get_args(args):
-    parser = argparse.ArgumentParser(prog="ledgerbil pass", **PARSER_OPTIONS)
-    add_arguments(parser)
-    args, ledger_args = parser.parse_known_args(args)
-    return args, tuple(ledger_args)
-
-
 def add_arguments(parser):
     parser.add_argument(
         "--command", action="store_true", help="print ledger command used"
@@ -50,8 +43,3 @@ def run(args, ledger_args=()):
         print(" ".join(get_ledger_command(ledger_args)))
 
     print(get_ledger_output(ledger_args))
-
-
-def main(argv=None):
-    args, ledger_args = get_args(argv or [])
-    return run(args, ledger_args)

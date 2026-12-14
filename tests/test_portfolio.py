@@ -3,6 +3,7 @@ from unittest import mock
 
 import pytest
 
+from ledgerbil import __main__ as main
 from ledgerbil import portfolio
 from ledgerbil.colorable import Colorable
 from ledgerbil.ledgerbilexceptions import LdgPortfolioError
@@ -116,83 +117,83 @@ portfolio_data = json.loads(portfolio_json_data)
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_no_matches(mock_get_data):
+def test_get_portfolio_report_no_matches(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "qwertyable"])
+    args, _ = parse_cli("port", "--accounts", "qwertyable")
     expected = 'No accounts matched "qwertyable"'
     assert portfolio.get_portfolio_report(args) == expected
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_no_matches_with_labels(mock_get_data):
+def test_get_portfolio_report_no_matches_with_labels(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "big", "--labels", "gah"])
+    args, _ = parse_cli("port", "--accounts", "big", "--labels", "gah")
     expected = 'No accounts matched "big", labels "gah"'
     assert portfolio.get_portfolio_report(args) == expected
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_performance_report_no_yearly_data(mock_get_data):
+def test_get_performance_report_no_yearly_data(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "bonds idx 2"])
+    args, _ = parse_cli("port", "--accounts", "bonds idx 2")
     expected = 'No yearly data found for accounts "bonds idx 2"'
     assert portfolio.get_portfolio_report(args) == expected
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_performance_report_no_yearly_data_with_labels(mock_get_data):
+def test_get_performance_report_no_yearly_data_with_labels(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "401k", "--labels", "smactive"])
+    args, _ = parse_cli("port", "--accounts", "401k", "--labels", "smactive")
     expected = 'No yearly data found for accounts "401k", labels "smactive"'
     assert portfolio.get_portfolio_report(args) == expected
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_compare_no_matches(mock_get_data):
+def test_get_portfolio_report_compare_no_matches(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "qwertyable", "--compare"])
+    args, _ = parse_cli("port", "--accounts", "qwertyable", "--compare")
     expected = 'No accounts matched "qwertyable"'
     assert portfolio.get_portfolio_report(args) == expected
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_performance_report_compare_no_yearly_data(mock_get_data):
+def test_get_performance_report_compare_no_yearly_data(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "bonds idx 2", "--compare"])
+    args, _ = parse_cli("port", "--accounts", "bonds idx 2", "--compare")
     expected = 'No yearly data found for accounts "bonds idx 2"'
     assert portfolio.get_portfolio_report(args) == expected
 
 
 @mock.patch.object(portfolio, "get_performance_report")
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_performance(mock_get_data, mock_get_perf):
+def test_get_portfolio_report_performance(mock_get_data, mock_get_perf, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "big co 500 idx"])
+    args, _ = parse_cli("port", "--accounts", "big co 500 idx")
     portfolio.get_portfolio_report(args)
     expected = [[portfolio_data[BIG_CO]], {"2016", "2017", "2019"}]
     mock_get_perf.assert_called_once_with(*expected)
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_history(mock_get_data, golden):
+def test_get_portfolio_report_history(mock_get_data, golden, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "idx", "--history"])
+    args, _ = parse_cli("port", "--accounts", "idx", "--history")
     report = portfolio.get_portfolio_report(args)
     golden(report)
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_list(mock_get_data, golden):
+def test_get_portfolio_report_list(mock_get_data, golden, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "401k", "--list"])
+    args, _ = parse_cli("port", "--accounts", "401k", "--list")
     report = portfolio.get_portfolio_report(args)
     golden(report)
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_list_account_limited(mock_get_data):
+def test_get_portfolio_report_list_account_limited(mock_get_data, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "idx$", "--list"])
+    args, _ = parse_cli("port", "--accounts", "idx$", "--list")
     report = portfolio.get_portfolio_report(args)
     assert Colorable.get_plain_string(report) == (
         "401k: big co 500 idx                        401k flurb large\n"
@@ -204,9 +205,9 @@ def test_get_portfolio_report_list_account_limited(mock_get_data):
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_compare_accounts(mock_get_data, golden):
+def test_get_portfolio_report_compare_accounts(mock_get_data, golden, parse_cli):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--accounts", "401k", "--compare"])
+    args, _ = parse_cli("port", "--accounts", "401k", "--compare")
     report = portfolio.get_portfolio_report(args)
     golden(report)
 
@@ -232,18 +233,20 @@ def test_get_portfolio_report_compare_accounts_no_current_value(mock_get_data):
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_compare_labels(mock_get_data, golden):
+def test_get_portfolio_report_compare_labels(mock_get_data, golden, parse_cli):
     """this also tests that if a label has no years, it will be ignored"""
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--labels", "401k smactive", "--compare"])
+    args, _ = parse_cli("port", "--labels", "401k smactive", "--compare")
     report = portfolio.get_portfolio_report(args)
     golden(report)
 
 
 @mock.patch.object(portfolio, "get_portfolio_data")
-def test_get_portfolio_report_compare_labels_account_only(mock_get_data, golden):
+def test_get_portfolio_report_compare_labels_account_only(
+    mock_get_data, golden, parse_cli
+):
     mock_get_data.return_value = portfolio_data
-    args = portfolio.get_args(["--labels", "401k smactive", "--compare-accounts"])
+    args, _ = parse_cli("port", "--labels", "401k smactive", "--compare-accounts")
     report = portfolio.get_portfolio_report(args)
     golden(report)
 
@@ -728,7 +731,7 @@ def test_get_comparison_report_line_no_value():
 
 @mock.patch.object(portfolio, "get_portfolio_report", return_value="hi!")
 def test_main(mock_report, capsys):
-    portfolio.main([])
+    main.main(["port"])
     assert capsys.readouterr().out == "hi!\n"
 
 

@@ -523,15 +523,6 @@ def add_parser(subparsers, parents=()):
     parser.set_defaults(func=run, passthrough=True)
 
 
-def get_args(args):
-    parser = argparse.ArgumentParser(prog="ledgerbil grid", **PARSER_OPTIONS)
-    add_arguments(parser)
-    # workaround for problems with nargs=argparse.REMAINDER
-    # see: https://bugs.python.org/issue17050
-    args, ledger_args = parser.parse_known_args(args)
-    return args, tuple(ledger_args)
-
-
 def add_arguments(parser):
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
@@ -626,8 +617,3 @@ def run(args, ledger_args=()):
         report = Colorable.get_plain_string(report)
 
     print(report, end="")
-
-
-def main(argv=None):
-    args, ledger_args = get_args(argv or [])
-    return run(args, ledger_args)

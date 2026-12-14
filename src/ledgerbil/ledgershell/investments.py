@@ -187,12 +187,6 @@ def add_parser(subparsers, parents=()):
     parser.set_defaults(func=run)
 
 
-def get_args(args):
-    parser = argparse.ArgumentParser(prog="ledgerbil inv", **PARSER_OPTIONS)
-    add_arguments(parser)
-    return parser.parse_args(args)
-
-
 def add_arguments(parser):
     default_accounts = get_setting("INVESTMENT_DEFAULT_ACCOUNTS")
     parser.add_argument(
@@ -218,7 +212,3 @@ def add_arguments(parser):
 
 def run(args):
     print(get_investment_report(args), end="")
-
-
-def main(argv=None):
-    return run(get_args(argv or []))

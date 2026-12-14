@@ -573,12 +573,6 @@ def add_parser(subparsers, parents=()):
     parser.set_defaults(func=run)
 
 
-def get_args(args):
-    parser = argparse.ArgumentParser(prog="ledgerbil port", **PARSER_OPTIONS)
-    add_arguments(parser)
-    return parser.parse_args(args)
-
-
 def add_arguments(parser):
     parser.add_argument(
         "-a",
@@ -627,7 +621,3 @@ def add_arguments(parser):
 
 def run(args):
     print(get_portfolio_report(args))
-
-
-def main(argv=None):
-    return run(get_args(argv or []))
