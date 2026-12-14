@@ -251,7 +251,7 @@ def get_performance_report_years(years):
         )
         report += (
             f"      {contrib_total_f}  {transfers_total_f}  "
-            f'{"":{COL_VALUE + COL_GAIN + 2}}  {gain_val_total_f}'
+            f"{'':{COL_VALUE + COL_GAIN + 2}}  {gain_val_total_f}"
         )
 
     return report

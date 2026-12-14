@@ -26,7 +26,6 @@ def run_reconciler(ledgerfiles):
 
 
 class Reconciler(cmd.Cmd):
-
     UNKNOWN_SYNTAX = "*** Unknown syntax: "
     NO_HELP = "*** No help on "
 
@@ -236,8 +235,7 @@ class Reconciler(cmd.Cmd):
             self.is_shares = is_shareses.pop()
         else:
             raise LdgReconcilerError(
-                "Unhandled shares with non-shares: "
-                f'"{self.get_rec_account_matched()}"'
+                f'Unhandled shares with non-shares: "{self.get_rec_account_matched()}"'
             )
 
     def assert_only_one_symbol(self, symbols):

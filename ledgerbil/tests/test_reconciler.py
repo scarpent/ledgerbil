@@ -300,7 +300,7 @@ def test_mixed_symbols_raises_exception():
         with pytest.raises(LdgReconcilerError) as excinfo:
             Reconciler([LedgerFile(tempfilename, "401k: bonds")])
 
-    expected = 'Unhandled multiple symbols: "a: 401k: bonds idx": ' "['abcde', 'qwrty']"
+    expected = "Unhandled multiple symbols: \"a: 401k: bonds idx\": ['abcde', 'qwrty']"
     assert str(excinfo.value) == expected
 
 

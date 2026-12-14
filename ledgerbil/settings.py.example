@@ -16,11 +16,11 @@ contents are mocked as much as possible, but since not all cases
 are handled, we'll rely on this example version for a definitive
 test run.
 """
+
 import os
 
 
 class Settings:
-
     # This is where your ledger files live
     LEDGER_DIR = os.path.join(os.path.expanduser("~"), "some", "place")
 

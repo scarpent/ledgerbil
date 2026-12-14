@@ -174,7 +174,7 @@ def test_sorting_by_date_and_thing_number():
     lfile.sort()
 
     expected_payees = ["dill", "eggplant", "carrot", "banana", "apple"]
-    for thing, expected in zip(lfile.things, expected_payees):
+    for thing, expected in zip(lfile.things, expected_payees, strict=True):
         assert thing.payee == expected
 
 

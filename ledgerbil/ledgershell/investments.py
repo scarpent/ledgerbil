@@ -141,8 +141,7 @@ def get_investment_report(args):
 
     report = ""
 
-    for shares, dollars in zip(share_listing, dollar_listing):
-
+    for shares, dollars in zip(share_listing, dollar_listing, strict=False):
         err_message = (
             f"Non-matching accounts. Shares: {shares.account}, "
             f"Dollars: {dollars.account}"

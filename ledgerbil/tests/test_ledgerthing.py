@@ -569,8 +569,7 @@ class ReconcilerParsing(Redirector):
                 "checking",
             )
         expected = (
-            "More than one matching account:\n"
-            "    a: checking down\n    a: checking up"
+            "More than one matching account:\n    a: checking down\n    a: checking up"
         )
         assert str(excinfo.value) == expected
         self.reset_redirect()
@@ -599,8 +598,7 @@ class ReconcilerParsing(Redirector):
                 "checking",
             )
         expected = (
-            "More than one matching account:\n"
-            "    a: checking down\n    a: checking up"
+            "More than one matching account:\n    a: checking down\n    a: checking up"
         )
         assert str(excinfo.value) == expected
 

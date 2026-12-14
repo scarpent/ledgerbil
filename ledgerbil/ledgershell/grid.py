@@ -55,7 +55,7 @@ def get_grid_report(args, ledger_args):
             row.insert(0, row.pop())
 
     if args.transpose:
-        rows = list(map(list, zip(*rows)))
+        rows = list(map(list, zip(*rows, strict=False)))
 
     if args.csv:
         return get_csv_report(rows, tabs=args.tab)
@@ -163,7 +163,7 @@ def get_flat_report_header_lists(headers, width=14):
             # would like the top level account types to live on their own row
             first_part = parts.pop(0).strip()
             if len(first_part) > padded_width:
-                first_part = f"{first_part[:padded_width - 1]}{TRUNC_CHAR}"
+                first_part = f"{first_part[: padded_width - 1]}{TRUNC_CHAR}"
             the_header.append(first_part)
 
         for part in parts:
@@ -173,7 +173,7 @@ def get_flat_report_header_lists(headers, width=14):
                 if row_in_progress:
                     the_header.append("".join(row_in_progress).strip())
                 if len(part.rstrip()) > padded_width:
-                    part = f"{part[:padded_width - 1]}{TRUNC_CHAR}"
+                    part = f"{part[: padded_width - 1]}{TRUNC_CHAR}"
                 row_in_progress = [part]
 
         the_header.append("".join(row_in_progress).strip())
@@ -271,7 +271,6 @@ def get_column_accounts(period_name, ledger_args, depth=0):
     next_is_total = False
 
     for line in lines:
-
         if next_is_total:
             validate_column_total(
                 period_name,
@@ -424,7 +423,7 @@ def get_rows(
         rows = rows[:limit_rows]
 
     if len(rows) > 1:
-        totals = [sum(x) for x in list(zip(*rows))[:ACCOUNT_PAYEE_COLUMN]]
+        totals = [sum(x) for x in list(zip(*rows, strict=False))[:ACCOUNT_PAYEE_COLUMN]]
         # was somehow getting test values like this 5.861977570020827e-14,
         # instead of expected 0.0, so we'll fiddle a bit...
         epsilon = 1e-10

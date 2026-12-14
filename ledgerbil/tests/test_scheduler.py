@@ -27,7 +27,6 @@ def run_it(before_date, after_date, schedule, enter_days=7):
     )
     with FT.temp_file(schedulefiledata) as temp_schedule_filename:
         with FT.temp_file("") as temp_ledger_filename:
-
             ledgerfile = LedgerFile(temp_ledger_filename)
             return_value = scheduler.run_scheduler(ledgerfile, temp_schedule_filename)
             assert not return_value
@@ -84,7 +83,6 @@ def test_run_enter_days_less_than_one():
     schedulefiledata = FT.read_file(FT.test_enter_lessthan1)
     with FT.temp_file(schedulefiledata) as temp_schedule_filename:
         with FT.temp_file("") as temp_ledger_file:
-
             ledgerfile = LedgerFile(temp_ledger_file)
             return_value = scheduler.run_scheduler(ledgerfile, temp_schedule_filename)
             assert not return_value

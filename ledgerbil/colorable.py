@@ -2,7 +2,6 @@ import re
 
 
 class Colorable:
-
     START_CODE = "\033"
     END_CODE = f"{START_CODE}[0m"
 
