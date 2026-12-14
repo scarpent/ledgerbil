@@ -29,8 +29,12 @@ def eval_expr(expr):
 
 
 def _eval(node):
-    if isinstance(node, ast.Num):  # <number> e.g. 1 or -1
-        return node.n
+    if (  # <number> e.g. 1 or -1
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, int | float)
+        and not isinstance(node.value, bool)
+    ):
+        return node.value
     elif isinstance(node, ast.BinOp):  # <left> <operator> <right>
         return operators[type(node.op)](_eval(node.left), _eval(node.right))
     elif isinstance(node, ast.UnaryOp):  # <operator> <operand> e.g., ~1

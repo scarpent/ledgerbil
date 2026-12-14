@@ -109,46 +109,23 @@ users and contributors.
 
 ## Building/Running/Testing
 
-You can set up a virtual environment using python3 and the included
-requirements.txt, or use the included docker files:
-
-### just docker
+ledgerbil uses [uv](https://docs.astral.sh/uv/) and requires Python 3.13
+or newer:
 
 ```
-docker build -t ledgerbil .         # build it from repo root
-docker run --rm ledgerbil pytest    # run the test suite
-docker run -it ledgerbil /bin/bash  # launch and join the container
+uv sync                 # create .venv with dependencies
+uv run pytest           # run the test suite
+uv run ruff check .     # lint
+uv run ruff format .    # format
+uv run main.py --help   # run ledgerbil
 ```
 
-You can do stuff in the container's bash shell using `python main.py`
-or aliases `ledgerbil` or `lbil`, for example:
+Copy `ledgerbil/settings.py.example` to `ledgerbil/settings.py` first;
+the tests use it, and it points at the sample data in the repo (see
+[settings.py](#settingspy) below).
 
-```
-# lbil --help
-    <...the help...>
-# lbil grid expenses --depth 2
-    <...grid view of expenses...>
-# lbil inv
-    <...list investments...>
-```
-
-There is a settings.py file that is set up during the build to use
-sample data in the repo. It's also needed for tests to pass.
-
-### docker compose
-
-```
-// settings.py file from build is overwritten by local files, so
-// we need to make that settings file available:
-$ cp ledgerbil/settings.py.example ledgerbil/settings.py
-
-$ docker-compose build
-$ docker-compose run --rm tests
-
-// run commands
-$ docker-compose run --rm lbil --help
-$ docker-compose run --rm lbil grid income
-```
+Some commands (grid, inv, pass, ...) also need
+[ledger](https://ledger-cli.org/) installed.
 
 ## Ledgerbil Features
 
