@@ -48,8 +48,7 @@ their reasons; `-m "not ledger"` runs only the self-contained tests, and
 The private fork shares most of these files. These are this repo's own:
 
 - `test_legacy_switches.py`: the deprecated `-f -S -r -R -s -n` form.
-- `test_entry_points.py`: `ledgerbil`, `python -m ledgerbil` and the root
-  `main.py` shim.
+- `test_entry_points.py`: `ledgerbil` and `python -m ledgerbil`.
 - The `settings.py` stop check and `MIGRATING.md` tests in
   `test_settings_getter.py`.
 - `scripts/test_convert_settings.py`, beside the converter script.

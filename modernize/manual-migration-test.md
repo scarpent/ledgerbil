@@ -141,9 +141,9 @@ Check:
   the package is now in `src/ledgerbil/`: it's untracked, so switching
   branches leaves it (and any `__pycache__`) alone. `git status` stays
   clean.
-- `uv run ledgerbil --help`, `uv run python -m ledgerbil --help` and
-  `uv run main.py --help` all show `usage: ledgerbil ...`. With `.venv`
-  activated, plain `ledgerbil` works too.
+- `uv run ledgerbil --help` and `uv run python -m ledgerbil --help` show
+  `usage: ledgerbil ...`. With `.venv` activated, plain `ledgerbil` works
+  too. `main.py` is gone.
 - `requirements.txt`, `Dockerfile`, `settings.py.example` are gone;
   `uv.lock` and `sample/ledgerbil.toml` are new.
 
@@ -155,13 +155,13 @@ what the first run of this test did.
 ### 2a. Old settings are refused
 
 ```
-uv run main.py inv
+uv run ledgerbil inv
 ```
 
 Expected: no report. A message that settings have moved from
 `.../ledgerbil/settings.py` to `ledgerbil.toml`, the full path to
 `MIGRATING.md`, and exit code 1 (`echo $?`). Any command that reads
-settings does the same, e.g. `uv run main.py -R`.
+settings does the same, e.g. `uv run ledgerbil -R`.
 
 ### 2b. Convert (MIGRATING.md step 2)
 
@@ -186,7 +186,7 @@ Running the `-o` command again refuses to overwrite the file.
 
 Also write one by hand from MIGRATING.md's table (to a scratch path, e.g.
 `/tmp/by-hand.toml`), and check that it loads the same:
-`LEDGERBIL_CONFIG=/tmp/by-hand.toml uv run main.py inv` matches the
+`LEDGERBIL_CONFIG=/tmp/by-hand.toml uv run ledgerbil inv` matches the
 `before` output. (Paths in it are relative to `/tmp` unless you set
 `ledger_dir = "~/ledger-live"`.)
 
@@ -196,14 +196,14 @@ Before MIGRATING.md step 3, in `~/ledgerbil`:
 
 ```
 mv ~/ledger-live/settings.py ~/settings.py.bak   # the symlink now dangles
-uv run main.py inv
+uv run ledgerbil inv
 ```
 
 Expected: the 2a message again; the broken symlink still counts.
 
 ```
 rm ledgerbil/settings.py
-uv run main.py inv
+uv run ledgerbil inv
 ```
 
 Expected: `LEDGER_FILES is not configured: no ledgerbil.toml found`,
@@ -212,7 +212,7 @@ then the places ledgerbil looked (`$LEDGERBIL_CONFIG (not set)`,
 `~/.config/ledgerbil/config.toml`) and the path to `MIGRATING.md`.
 
 ```
-uv run main.py -f ~/ledger-live/journal.ledger -r cash   # then quit
+uv run ledgerbil -f ~/ledger-live/journal.ledger -r cash   # then quit
 ```
 
 Expected: it runs, on `~/.ledgerbil_reconciler_cache`, not
@@ -229,7 +229,7 @@ rm -f ~/.ledgerbil_reconciler_cache
 
 ```
 cd ~/ledger-live
-uv run --project ~/ledgerbil ~/ledgerbil/main.py inv
+uv run --project ~/ledgerbil ledgerbil inv
 ```
 
 Expected: the report, found through `./ledgerbil.toml`, while the old
@@ -237,11 +237,11 @@ Expected: the report, found through `./ledgerbil.toml`, while the old
 
 ```
 cd ~
-uv run --project ~/ledgerbil ~/ledgerbil/main.py inv     # the 2a message again
-LEDGERBIL_CONFIG=~/ledger-live/ledgerbil.toml uv run --project ~/ledgerbil ~/ledgerbil/main.py inv
+uv run --project ~/ledgerbil ledgerbil inv     # the 2a message again
+LEDGERBIL_CONFIG=~/ledger-live/ledgerbil.toml uv run --project ~/ledgerbil ledgerbil inv
 mkdir -p ~/.config/ledgerbil
 ln -s ~/ledger-live/ledgerbil.toml ~/.config/ledgerbil/config.toml
-uv run --project ~/ledgerbil ~/ledgerbil/main.py inv     # works from anywhere
+uv run --project ~/ledgerbil ledgerbil inv     # works from anywhere
 ```
 
 Then MIGRATING.md step 4:
@@ -259,7 +259,7 @@ back.
 
 ### 2e. Compare outputs
 
-Rerun every command from 1e (`uv run main.py ...` in `~/ledgerbil`), save
+Rerun every command from 1e as `uv run ledgerbil ...` (same arguments) in `~/ledgerbil`, save
 them as `~/after-<name>.txt`, and diff each pair. Expected differences:
 
 - `grid expenses`: 2019 is `$50.00`, not `$80.00`, and the "Differing
@@ -310,7 +310,7 @@ In a fresh clone (the sample's own `ledgerbil.toml` is found first from
 
 ```
 cd ~/ledgerbil/sample
-uv run --project ~/ledgerbil ~/ledgerbil/main.py inv
+uv run --project ~/ledgerbil ledgerbil inv
 ```
 
 Expected: the sample report, found through `sample/ledgerbil.toml`. Then

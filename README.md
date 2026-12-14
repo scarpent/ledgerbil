@@ -123,8 +123,7 @@ uv run ledgerbil --help # run ledgerbil
 
 `uv run ledgerbil` works from inside the clone, and with
 `uv run --project <clone> ledgerbil` from anywhere. With `.venv`
-activated, `ledgerbil`, `python -m ledgerbil` and `python main.py` all
-work too.
+activated, `ledgerbil` and `python -m ledgerbil` work too.
 
 The tests always use the sample data and config in `sample/`. To try
 ledgerbil on the sample data, run it from the `sample` directory, or

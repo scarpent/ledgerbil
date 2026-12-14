@@ -41,9 +41,10 @@ uv sync
 
 `uv sync` makes a `.venv` in the clone and installs ledgerbil into it.
 Run ledgerbil with `uv run ledgerbil ...`, or activate `.venv` and run
-`ledgerbil ...`. `python main.py ...` also still works with `.venv`
-activated. If you made a virtualenv inside the clone from
-`requirements.txt`, under a name other than `.venv`, delete it.
+`ledgerbil ...`. `main.py` is gone: use `ledgerbil` wherever you ran
+`python main.py` or `./main.py`, including in scripts. If you made a
+virtualenv inside the clone from `requirements.txt`, under a name other
+than `.venv`, delete it.
 
 ## 2. Create ledgerbil.toml in your ledger directory
 
@@ -166,10 +167,11 @@ account and check that your marked entries are still marked.
 ## Commands
 
 ledgerbil has subcommands, and `ledgerbil` is the command name
-(`uv run ledgerbil`, or plain `ledgerbil` with `.venv` activated). The
-old switches still work exactly as before, listed in `--help` as
-"deprecated legacy switches", so scripts that use them keep working. A
-subcommand and the old switches can't be mixed in one command line.
+(`uv run ledgerbil`, or plain `ledgerbil` with `.venv` activated), in
+place of `main.py`. The old switches still work exactly as before,
+listed in `--help` as "deprecated legacy switches", so scripts that use
+them keep working once they call `ledgerbil`. A subcommand and the old
+switches can't be mixed in one command line.
 
 | Old switches | Subcommand |
 |---|---|

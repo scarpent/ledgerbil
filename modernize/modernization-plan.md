@@ -12,7 +12,7 @@ features.** This plan ends at parity; there is no roadmap beyond it.
 from private to public with little work.** For each item, read the private
 commit(s) it names (`git -C ~/src/ledgerbil2 show <sha>`) and match their
 file layout, names, and code where the feature set allows. Where public
-must differ (the main.py shim, the legacy flag form, the settings.py stop
+must differ (the legacy flag form, the settings.py stop
 check and `MIGRATING.md`, `scripts/convert_settings.py`), keep the
 difference in its own file or block when possible, so that shared files
 stay identical except for private-only features. Note each deliberate
@@ -80,8 +80,8 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
    `1158efc`) — `ledgerbil/` → `src/ledgerbil/`;
    `main.py` → `src/ledgerbil/__main__.py`; `[project.scripts] ledgerbil`
    with the `uv_build` backend, so `uv run ledgerbil` and
-   `python -m ledgerbil` work. Keep a root `main.py` shim so
-   `python3 main.py` still works for existing users.
+   `python -m ledgerbil` work. (A root `main.py` shim was kept at first,
+   then removed as private did in `8e5bb3a`; see below.)
    - **Watch:** a user's untracked `ledgerbil/settings.py` stays at the old
      path when the package moves. Point `LEGACY_SETTINGS_FILE` at the repo
      root's `ledgerbil/settings.py`, not `src/ledgerbil/settings.py`, so the
@@ -92,11 +92,16 @@ Mirrors the private fork's Phase 1, items 5–7, without the features above.
      `testpaths`, `--cov ledgerbil` (plus `--cov scripts` here), help and
      README show `ledgerbil` instead of `ledgerbil/main.py`, the same
      `__main__.py` (except the exit code fix from Phase 2 item 3) and the
-     same `test_main.py`. The shim is private's, before `8e5bb3a` removed
-     it.
-   - Deliberate differences: the shim stays, and its tests live in
-     `tests/test_entry_points.py` (not in `test_main.py`), so the shared
-     file matches. `settings_getter.REPO_DIR` points the stop check at the
+     same `test_main.py`.
+   - Removed the root `main.py` shim after Phase 3 (2026-12-14), as
+     private did in `8e5bb3a`. It only kept `python3 main.py` working, and
+     only with a Python that has the dependencies (the clone's `.venv`,
+     where `ledgerbil` already works); every user has to `uv sync` and
+     follow `MIGRATING.md` anyway, which now says to use `ledgerbil` in
+     place of `main.py`. The legacy switches stay: script arguments are
+     harder to change than a command name. `tests/test_entry_points.py`
+     checks `ledgerbil` and `python -m ledgerbil`.
+   - Deliberate differences: `settings_getter.REPO_DIR` points the stop check at the
      repo root's `ledgerbil/settings.py`, where git leaves an old one.
      `MIGRATING.md` step 4 says to remove the leftover root `ledgerbil/`.
    - Don't `uv tool install` the public repo on a machine that has the
