@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from ... import settings, settings_getter
+from ... import settings_getter
 from ...colorable import Colorable
 from ...tests import filetester as FT
 from ...tests.helpers import OutputFileTester
@@ -38,12 +38,8 @@ class MockSettingsAltDateFormat(MockSettings):
     DATE_FORMAT_MONTH = "%Y-%m"
 
 
-def setup_module():
+def setup_function():
     settings_getter.settings = MockSettings()
-
-
-def teardown_module():
-    settings_getter.settings = settings.Settings()
 
 
 @mock.patch(__name__ + ".LEDGER", "fubar")

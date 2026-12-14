@@ -1,8 +1,10 @@
 import os
+from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
-from .. import settings, settings_getter
+from .. import settings_getter
 
 
 class MockSettingsEmpty:
@@ -15,10 +17,6 @@ class MockSettings:
 
 def setup_function():
     settings_getter.settings = MockSettings()
-
-
-def teardown_function():
-    settings_getter.settings = settings.Settings()
 
 
 expected_account_aliases = {
@@ -63,3 +61,162 @@ def test_settings_more_defaulting():
 
     actual = settings_getter.get_setting("FUBAR", default="fubariffic")
     assert actual == "fubariffic"
+
+
+@pytest.fixture
+def no_config_env(monkeypatch, tmp_path):
+    """Isolate find_config from the real environment and cwd."""
+    monkeypatch.delenv(settings_getter.CONFIG_ENV_VAR, raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setattr(
+        settings_getter, "LEGACY_SETTINGS_FILE", tmp_path / "pkg" / "settings.py"
+    )
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_find_config_none(no_config_env):
+    assert settings_getter.find_config() is None
+
+
+def test_find_config_env_var(no_config_env, monkeypatch):
+    monkeypatch.setenv(settings_getter.CONFIG_ENV_VAR, "~/some/where.toml")
+    assert settings_getter.find_config() == Path("~/some/where.toml").expanduser()
+
+
+def test_find_config_in_parent_dir(no_config_env):
+    config = no_config_env / "ledgerbil.toml"
+    config.write_text("")
+    subdir = no_config_env / "a" / "b"
+    subdir.mkdir(parents=True)
+    assert settings_getter.find_config(subdir) == config.resolve()
+
+
+def test_find_config_xdg(no_config_env):
+    config = no_config_env / "xdg" / "ledgerbil" / "config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text("")
+    assert settings_getter.find_config() == config
+
+
+def test_find_config_cwd_beats_xdg(no_config_env):
+    test_find_config_xdg(no_config_env)
+    config = no_config_env / "ledgerbil.toml"
+    config.write_text("")
+    assert settings_getter.find_config() == config.resolve()
+
+
+def write_config(directory, text):
+    directory.mkdir(parents=True, exist_ok=True)
+    config = directory / "ledgerbil.toml"
+    config.write_text(dedent(text))
+    return config
+
+
+def test_load_config_paths_relative_to_config_dir(tmp_path):
+    config = write_config(
+        tmp_path / "data",
+        """\
+        ledger_files = ["a.ldg"]
+        prices_file = "prices.db"
+        portfolio_file = "sub/portfolio.json"
+        ledger_args = ["--strict"]
+        Investment_Default_Accounts = "ira"
+        """,
+    )
+    data_dir = str((tmp_path / "data").resolve())
+    loaded = settings_getter.load_config(config)
+
+    assert loaded.LEDGER_DIR == data_dir
+    assert loaded.LEDGER_FILES == ["a.ldg"]
+    assert loaded.PRICES_FILE == os.path.join(data_dir, "prices.db")
+    assert loaded.PORTFOLIO_FILE == os.path.join(data_dir, "sub", "portfolio.json")
+    assert not hasattr(loaded, "RECONCILER_CACHE_FILE")
+    assert not hasattr(loaded, "LEDGER_ARGS")
+    assert loaded.LEDGER_COMMAND == (
+        "ledger",
+        "--strict",
+        "--price-db",
+        os.path.join(data_dir, "prices.db"),
+    )
+    assert loaded.INVESTMENT_DEFAULT_ACCOUNTS == "ira"
+
+
+def test_load_config_ledger_dir_relative_and_absolute(tmp_path):
+    config = write_config(tmp_path / "conf", 'ledger_dir = "../data"\n')
+    loaded = settings_getter.load_config(config)
+    assert loaded.LEDGER_DIR == str((tmp_path / "data").resolve())
+    assert loaded.LEDGER_COMMAND == ("ledger",)
+
+    config = write_config(
+        tmp_path / "conf",
+        f'ledger_dir = "{tmp_path / "abs"}"\nreconciler_cache_file = "/x/cache"\n',
+    )
+    loaded = settings_getter.load_config(config)
+    assert loaded.LEDGER_DIR == str(tmp_path / "abs")
+    assert loaded.RECONCILER_CACHE_FILE == "/x/cache"
+
+
+def test_load_config_follows_symlink(tmp_path):
+    real = write_config(tmp_path / "data", 'prices_file = "p.db"\n')
+    link_dir = tmp_path / "xdg"
+    link_dir.mkdir()
+    (link_dir / "config.toml").symlink_to(real)
+    loaded = settings_getter.load_config(link_dir / "config.toml")
+    assert loaded.LEDGER_DIR == str((tmp_path / "data").resolve())
+
+
+def test_sample_config_loads():
+    sample = Path(__file__).parents[2] / "sample" / "ledgerbil.toml"
+    loaded = settings_getter.load_config(sample)
+    for ledger_file in loaded.LEDGER_FILES:
+        assert os.path.isfile(os.path.join(loaded.LEDGER_DIR, ledger_file))
+    assert os.path.isfile(loaded.PRICES_FILE)
+    assert os.path.isfile(loaded.PORTFOLIO_FILE)
+
+
+def test_get_settings_loads_lazily_once(no_config_env, monkeypatch):
+    write_config(no_config_env, 'date_format = "%Y-%m-%d"\n')
+    monkeypatch.setattr(settings_getter, "settings", settings_getter._NOT_LOADED)
+    assert settings_getter.get_setting("DATE_FORMAT") == "%Y-%m-%d"
+    (no_config_env / "ledgerbil.toml").unlink()
+    assert settings_getter.get_setting("DATE_FORMAT") == "%Y-%m-%d"
+
+
+def test_get_settings_no_config_uses_defaults(no_config_env, monkeypatch):
+    monkeypatch.setattr(settings_getter, "settings", settings_getter._NOT_LOADED)
+    assert settings_getter.get_settings() is None
+    assert settings_getter.get_setting("DATE_FORMAT") == "%Y/%m/%d"
+
+
+def test_require_setting():
+    settings_getter.settings = MockSettings()
+    assert settings_getter.require_setting("DATE_FORMAT") == "%Y-%m-%d"
+    with pytest.raises(SystemExit, match="LEDGER_DIR is not configured"):
+        settings_getter.require_setting("LEDGER_DIR")
+
+
+def test_get_settings_refuses_legacy_settings_py(no_config_env, monkeypatch):
+    legacy = no_config_env / "pkg" / "settings.py"
+    legacy.parent.mkdir()
+    legacy.write_text("class Settings:\n    pass\n")
+    monkeypatch.setattr(settings_getter, "settings", settings_getter._NOT_LOADED)
+    with pytest.raises(SystemExit, match="convert-settings") as excinfo:
+        settings_getter.get_setting("DATE_FORMAT")
+    assert str(legacy) in str(excinfo.value)
+
+
+def test_get_settings_toml_beats_legacy_settings_py(no_config_env, monkeypatch):
+    legacy = no_config_env / "pkg" / "settings.py"
+    legacy.parent.mkdir()
+    legacy.write_text("class Settings:\n    pass\n")
+    write_config(no_config_env, 'date_format = "%Y-%m-%d"\n')
+    monkeypatch.setattr(settings_getter, "settings", settings_getter._NOT_LOADED)
+    assert settings_getter.get_setting("DATE_FORMAT") == "%Y-%m-%d"
+
+
+def test_sample_config_has_file_defaults():
+    sample = Path(__file__).parents[2] / "sample" / "ledgerbil.toml"
+    loaded = settings_getter.load_config(sample)
+    assert os.path.isfile(loaded.JOURNAL_FILE)
+    assert os.path.isfile(loaded.SCHEDULE_FILE)

@@ -14,7 +14,6 @@ from .. import (  # noqa: F401 (stuff used in patches) isort:skip
     ledgerbil,
     reconciler,
     scheduler,
-    settings,
     settings_getter,
     util,
 )
@@ -56,7 +55,6 @@ def test_main_sort_different_date_format():
         actual = FT.read_file(templedgerfile)
 
     assert actual == expected
-    settings_getter.settings = settings.Settings()
 
 
 @mock.patch(__name__ + ".ledgerbil.LedgerFile.write_file")

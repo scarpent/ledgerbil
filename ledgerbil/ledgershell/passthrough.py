@@ -8,7 +8,7 @@ def get_args(args):
     program = "ledgerbil/main.py pass"
     description = dedent("""\
         Pass through args to ledger, running ledger with config from
-        settings.py
+        ledgerbil.toml
     """)
     parser = argparse.ArgumentParser(
         prog=program,

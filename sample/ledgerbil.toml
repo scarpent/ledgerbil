@@ -1,0 +1,52 @@
+# ledgerbil config: keep this file next to your ledger files.
+#
+# ledgerbil finds it via $LEDGERBIL_CONFIG, else ledgerbil.toml in the
+# current directory or a parent, else ~/.config/ledgerbil/config.toml
+# (which can be a symlink to this file).
+#
+# Relative paths are relative to ledger_dir, which defaults to this
+# file's directory. Uncomment to point somewhere else:
+# ledger_dir = "~/some/place"
+
+ledger_files = [
+    "accounts.ldg",
+    "payees.ldg",
+    "misc.ldg",
+    "investments.ledger",
+    "journal.ledger",
+]
+# Default files for the reconcile, sort and schedule commands (-f and
+# SCHEDULE_FILE); without them, those must be given on the command line.
+# (The deprecated legacy switches don't use these.)
+journal_file = "journal.ledger"
+schedule_file = "schedule.ldg"
+
+prices_file = "prices.db.ldg"
+portfolio_file = "portfolio.json"
+reconciler_cache_file = ".reconciler_cache"
+
+# The ledger command is "ledger" + these args + "--price-db <prices_file>"
+ledger_args = [
+    "--strict",
+    "--check-payees",
+    "--pedantic",
+    "--explicit",
+    "--columns",
+    "120",
+    "--market",
+]
+
+investment_default_accounts = "401k or ira or mutual"
+
+# Other settings and their defaults:
+# date_format = "%Y/%m/%d"          # only %Y/%m/%d and %Y-%m-%d supported
+# date_format_month = "%Y/%m"       # output only, e.g. grid column headers
+# date_format_year = "%Y"
+# investment_default_end_date = "tomorrow"
+# networth_accounts = "(^assets ^liabilities)"  # for grid --net-worth
+#
+# [account_aliases]  # expanded in account queries passed to ledger
+# "^a:" = "assets:"
+# "^e:" = "expenses:"
+# "^i:" = "income:"
+# "^l:" = "liabilities:"

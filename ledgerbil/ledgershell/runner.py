@@ -1,14 +1,14 @@
 import os
 import subprocess
 
-from ..settings_getter import get_setting
+from ..settings_getter import require_setting
 
 
 def get_ledger_command(args=None):
     files = []
-    for f in get_setting("LEDGER_FILES"):
-        files += ["-f", os.path.join(get_setting("LEDGER_DIR"), f)]
-    return get_setting("LEDGER_COMMAND") + tuple(files) + (args or ())
+    for f in require_setting("LEDGER_FILES"):
+        files += ["-f", os.path.join(require_setting("LEDGER_DIR"), f)]
+    return require_setting("LEDGER_COMMAND") + tuple(files) + (args or ())
 
 
 def get_ledger_output(args=None):

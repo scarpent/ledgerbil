@@ -9,7 +9,7 @@ from textwrap import dedent
 from . import util
 from .colorable import Colorable
 from .ledgerbilexceptions import LdgPortfolioError
-from .settings_getter import get_setting
+from .settings_getter import require_setting
 
 Year = namedtuple("Year", "year contributions transfers value gain gain_value")
 Summary = namedtuple("Summary", "col1 value gain_value num_years all y1 y3 y5 y10")
@@ -543,7 +543,7 @@ def get_comparison_report_line(comparison_item, percent, labels):
 
 
 def get_portfolio_data():
-    with open(get_setting("PORTFOLIO_FILE"), "r", encoding="utf-8") as portfile:
+    with open(require_setting("PORTFOLIO_FILE"), "r", encoding="utf-8") as portfile:
         return json.loads(portfile.read())
 
 

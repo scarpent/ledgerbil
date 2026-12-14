@@ -65,12 +65,13 @@ def get_args(args):
         ways not currently supported by ledger. (Or at least, in ways not
         understood by the author.)
 
-        See settings.py.example for config options with the "other commands"
+        See sample/ledgerbil.toml for config options with the "other commands"
         below. (These are "ledgershell" scripts which use the ledger client.)
     """)
     scripts_description = dedent(f"""\
         other commands (run with -h to see command help):
             {program}
+                convert-settings        legacy settings.py to ledgerbil.toml
                 grid                    ledger reports in year/month tables
                 investments (or inv)    nicer view of shares and dollars
                 pass                    passthrough to ledger

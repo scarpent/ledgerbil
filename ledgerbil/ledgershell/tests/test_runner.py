@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from ... import settings, settings_getter
+from ... import settings_getter
 from .. import runner
 
 
@@ -15,10 +15,6 @@ class MockSettings:
 
 def setup_function():
     settings_getter.settings = MockSettings()
-
-
-def teardown_function():
-    settings_getter.settings = settings.Settings()
 
 
 class MockProcess:

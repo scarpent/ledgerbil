@@ -120,10 +120,10 @@ uv run ruff format .    # format
 uv run main.py --help   # run ledgerbil
 ```
 
-Copy `ledgerbil/settings.py.example` to `ledgerbil/settings.py` first;
-the tests need it (see [settings.py](#settingspy) below). To try the
-ledger commands on the sample data in the repo, point `LEDGER_DIR` at
-the `sample` directory.
+The tests always use the sample data and config in `sample/`. To try
+ledgerbil on the sample data, run it from the `sample` directory, or
+point `LEDGERBIL_CONFIG` at `sample/ledgerbil.toml` (see
+[ledgerbil.toml](#ledgerbiltoml) below).
 
 Some commands (grid, inv, pass, ...) also need
 [ledger](https://ledger-cli.org/) installed.
@@ -439,8 +439,8 @@ Reconciler doesn't understand asset versus liability accounts so you'll
 want to give a positive amount for assets and negative for liability,
 assuming the normal state of these kinds of accounts.
 
-Statement ending info is saved to `RECONCILER_CACHE_FILE` (from
-`settings.py`, or using the default `~/.ledgerbil_reconciler_cache`) and
+Statement ending info is saved to `reconciler_cache_file` (from
+`ledgerbil.toml`, or using the default `~/.ledgerbil_reconciler_cache`) and
 restored when the reconciler is restarted.
 
 ### mark / unmark
@@ -553,8 +553,8 @@ compare to ledger's `--cleared` totals to see if things have gotten out
 of sync somehow.
 
 Note that where the interactive reconciler only uses
-`RECONCILER_CACHE_FILE`, `--reconciled-status` needs more stuff
-configured in `settings.py` so that ledgerbil can run ledger as an
+`reconciler_cache_file`, `--reconciled-status` needs more stuff
+configured in `ledgerbil.toml` so that ledgerbil can run ledger as an
 external program.
 
 ## "ledgershell" (other commands)
@@ -569,17 +569,52 @@ There is little documentation other than the code and `--help`, which is
 included below but often changing, so please don't count on this readme 
 for the latest.
 
-### settings.py
+### ledgerbil.toml
 
-Intended as a convenience, the `settings.py` file is meant to have all
-the information needed to run ledger so you don't have to pass in
-everything every time. And, related to the ambivalence about
-documentation mentioned above, there isn't any documentation for this
-file yet. Just [`settings.py.example`][settings] which you should copy
-to `settings.py` in the same directory and then modify for your own
-needs.
+Settings live in a `ledgerbil.toml` file that you keep with your ledger
+files, so you don't have to pass in everything every time. Copy
+[`sample/ledgerbil.toml`][sample-config] next to your journal and edit
+it; its comments describe each setting. Relative paths in it are
+relative to the file's own directory.
 
-[settings]: /ledgerbil/settings.py.example
+```
+~/ledger/
+    journal.ledger
+    schedule.ldg
+    prices.db.ldg
+    ledgerbil.toml
+```
+
+ledgerbil looks for the file in this order:
+
+1. the path in the `LEDGERBIL_CONFIG` environment variable
+2. `ledgerbil.toml` in the current directory or any parent directory
+3. `~/.config/ledgerbil/config.toml` (or under `$XDG_CONFIG_HOME`), which
+   can be a symlink to your real file, so ledgerbil finds it from any
+   directory:
+
+   ```
+   mkdir -p ~/.config/ledgerbil
+   ln -s ~/ledger/ledgerbil.toml ~/.config/ledgerbil/config.toml
+   ```
+
+Without one, built-in defaults are enough for sorting, the scheduler and
+most of the reconciler.
+
+#### Moving from settings.py
+
+ledgerbil used to read its settings from `ledgerbil/settings.py`. It
+doesn't anymore, and if it finds that file and no `ledgerbil.toml`, it
+stops and asks you to convert it:
+
+```
+python main.py convert-settings -o ~/ledger/ledgerbil.toml
+```
+
+This writes the same settings to a new `ledgerbil.toml` (leave out `-o`
+to print it instead). Then you can delete `ledgerbil/settings.py`.
+
+[sample-config]: /sample/ledgerbil.toml
 
 ### grid
 
@@ -656,15 +691,14 @@ optional arguments:
 
 ### pass (passthrough to ledger)
 
-I have a different `settings.py` file that I use for development, and 
-find this useful for running ledger against the sample files included
-in this repo.
+This is useful for running ledger against the sample files included
+in this repo, e.g. from the `sample` directory.
 
 ```
 usage: ledgerbil/main.py pass [-h] [--command]
 
 Pass through args to ledger, running ledger with config from
-settings.py
+ledgerbil.toml
 
 optional arguments:
   -h, --help  show this help message and exit

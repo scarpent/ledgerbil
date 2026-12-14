@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 
-from ... import settings, settings_getter
+from ... import settings_getter
 from ...colorable import Colorable
 from ...tests.helpers import OutputFileTester
 from .. import grid
@@ -27,10 +27,6 @@ class MockSettingsEmpty:
 
 def setup_function():
     settings_getter.settings = MockSettings()
-
-
-def teardown_function():
-    settings_getter.settings = settings.Settings()
 
 
 @mock.patch(__name__ + ".grid.get_ledger_output")

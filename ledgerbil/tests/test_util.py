@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from .. import settings, settings_getter, util
+from .. import settings_getter, util
 
 
 class MockSettings:
@@ -17,10 +17,6 @@ class MockSettingsAltDateFormat:
 
 def setup_function():
     settings_getter.settings = MockSettings()
-
-
-def teardown_function():
-    settings_getter.settings = settings.Settings()
 
 
 @pytest.mark.parametrize(

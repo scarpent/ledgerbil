@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import sys
 
-from ledgerbil import ledgerbil, portfolio
+from ledgerbil import ledgerbil, legacy_settings, portfolio
 from ledgerbil.ledgershell import grid, investments, passthrough
 
 
@@ -12,6 +12,7 @@ def main(argv=None):
     command = argv[0] if argv else ""
 
     other = {
+        "convert-settings": legacy_settings,
         "grid": grid,
         "inv": investments,
         "investments": investments,
@@ -23,7 +24,7 @@ def main(argv=None):
     if command not in other:
         return ledgerbil.main(argv)
     else:
-        other[command].main(argv[1:])
+        return other[command].main(argv[1:])
 
 
 if __name__ == "__main__":

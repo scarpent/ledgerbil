@@ -7,14 +7,15 @@ from unittest import TestCase, mock
 import pytest
 from dateutil.relativedelta import relativedelta
 
-from .. import reconciler, settings, settings_getter, util
+from .. import reconciler, settings_getter, util
 from ..ledgerbilexceptions import LdgReconcilerError
 from ..ledgerfile import LedgerFile
 from ..reconciler import Reconciler, run_reconciler
 from . import filetester as FT
 from .helpers import OutputFileTesterStdout, Redirector
 
-next_week = util.get_date_string(date.today() + relativedelta(weeks=1))
+# explicit format: this runs at import, before conftest's settings fixture
+next_week = util.get_date_string(date.today() + relativedelta(weeks=1), "%Y/%m/%d")
 testdata = dedent(f"""\
     2016/10/01 flibble
         e: smurg
@@ -62,10 +63,6 @@ class MockSettings:
 def setup_function():
     # Notice that this is used in class set ups as well...
     settings_getter.settings = MockSettings()
-
-
-def teardown_function():
-    settings_getter.settings = settings.Settings()
 
 
 def assert_equal_floats(float1, float2, decimals=2):
@@ -154,10 +151,6 @@ class OutputTests(Redirector):
     def setUp(self):
         super().setUp()
         settings_getter.settings = MockSettings()
-
-    def tearDown(self):
-        super().setUp()
-        settings_getter.settings = settings.Settings()
 
     def test_mark_and_unmark_errors(self):
 
@@ -700,7 +693,6 @@ class StatementAndFinishTests(MockInput, OutputFileTesterStdout):
     def tearDown(self):
         super().tearDown()
         reconciler.date = date
-        settings_getter.settings = settings.Settings()
 
     teststmt = dedent("""\
         2016/10/26 one
@@ -1004,10 +996,6 @@ class CacheTests(MockInput, Redirector):
         super().setUp()
         settings_getter.settings = MockSettings()
 
-    def tearDown(self):
-        super().setUp()
-        settings_getter.settings = settings.Settings()
-
     testcache = dedent("""\
         2016/10/26 one
             e: blurg
@@ -1086,10 +1074,6 @@ class ReloadTests(TestCase):
     def setUp(self):
         super().setUp()
         settings_getter.settings = MockSettings()
-
-    def tearDown(self):
-        super().setUp()
-        settings_getter.settings = settings.Settings()
 
     testdata = dedent("""\
         2016/10/26 one

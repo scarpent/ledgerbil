@@ -4,7 +4,7 @@ from unittest import TestCase
 import pytest
 
 # (ledgerthing noqa'ed: is used in patch but reported as unused)
-from .. import ledgerthing, settings, settings_getter  # noqa: F401
+from .. import ledgerthing, settings_getter  # noqa: F401
 from ..ledgerbilexceptions import LdgReconcilerError
 from ..ledgerthing import (
     REC_CLEARED,
@@ -96,7 +96,6 @@ def test_transaction_top_line_with_different_date_format():
     assert thing.transaction_code == ""
     assert thing.payee == "some1"
     assert thing.rec_top_line_status is False
-    settings_getter.settings = settings.Settings()
 
 
 @pytest.mark.parametrize(
