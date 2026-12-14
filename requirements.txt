@@ -8,7 +8,7 @@ asttokens==3.0.1
     # via stack-data
 attrs==26.1.0
     # via flake8-bugbear
-black==26.5.1
+black==26.10.1
     # via -r requirements.in
 build==1.5.0
     # via pip-tools
