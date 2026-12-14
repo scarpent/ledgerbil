@@ -11,8 +11,7 @@ Some of ledgerbil's features:
   * Display balances or net worth by year or month in a [grid](#grid) format.
   * Display [investments](#investments-or-inv) with dollar and share amounts side by side.
 
-Hi! I'm a personal finance enthusiast. Keeping my records organized and
-analyzable is a reassuring activity for me. I've used Ledger since 2013:
+Hi! I'm a personal finance enthusiast. I've used Ledger since 2013:
 
 http://www.ledger-cli.org/
 
@@ -45,7 +44,10 @@ ledger all by itself.
 ## Why yet another tool? Why ledgerbil?
 
 I had my own ideas for features, and it's fun to have a project to work
-on. Let's look at a few examples of reporting options before moving on
+on. Note that I'm no longer developing this version of ledgerbil, but I
+hope there are some good ideas in here that people may want to use.
+
+Let's look at a few examples of reporting options before moving on
 to a deeper dive...
 
 A grid report:
