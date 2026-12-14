@@ -28,7 +28,7 @@ def setup_function():
     settings_getter.settings = MockSettings()
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_period_names_years(mock_ledger_output):
     output = dedent("""\
         2017 - 2017          <Total>                    0         0
@@ -48,7 +48,7 @@ def test_get_period_names_years(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_period_names_months(mock_ledger_output):
     output = dedent("""\
         2017/11 - 2017/11       <Total>                  0         0
@@ -81,7 +81,7 @@ def test_get_period_names_months(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_period_names_months_different_format(mock_ledger_output):
     settings_getter.settings = MockSettingsAltDateFormat()
     output = dedent("""\
@@ -115,7 +115,7 @@ def test_get_period_names_months_different_format(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_period_names_months_with_current(mock_ledger_output, clock):
     clock.today = date(2017, 12, 15)
     output = dedent("""\
@@ -159,7 +159,7 @@ def test_get_period_names_months_with_current(mock_ledger_output, clock):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_period_names_months_with_current_not_found(mock_ledger_output, clock):
     clock.today = date(2019, 12, 15)
     output = dedent("""\
@@ -202,7 +202,7 @@ def test_get_period_names_months_with_current_not_found(mock_ledger_output, cloc
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts(mock_ledger_output):
     output = dedent("""\
                      $ 17.37  expenses: car: gas
@@ -222,7 +222,7 @@ def test_get_column_accounts(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_depth_one(mock_ledger_output):
     output = dedent("""\
                      $ 10.00  apple: banana: cantaloupe
@@ -239,7 +239,7 @@ def test_get_column_accounts_depth_one(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_depth_two(mock_ledger_output):
     output = dedent("""\
                      $ 10.00  apple: banana: cantaloupe
@@ -256,8 +256,8 @@ def test_get_column_accounts_depth_two(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.warn_column_total")
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "warn_column_total")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_parent_and_child(mock_ledger_output, mock_warn):
     """ledger --flat includes child amounts in a parent that has its own"""
     output = dedent("""\
@@ -303,9 +303,9 @@ def test_get_exclusive_amounts(inclusive, expected):
 
 
 @pytest.mark.parametrize("test_input", [-2.50, 2.44, 2.444, 2.56, 2.556])
-@mock.patch(__name__ + ".grid.sum")
-@mock.patch(__name__ + ".grid.print")
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "sum")
+@mock.patch.object(grid, "print")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_floating_point_diffs_not_ok(
     mock_ledger_output, mock_print, mock_sum, test_input
 ):
@@ -331,9 +331,9 @@ def test_get_column_accounts_floating_point_diffs_not_ok(
 
 
 @pytest.mark.parametrize("test_input", [2.55, 2.554, 2.5, 2.45, 2.449])
-@mock.patch(__name__ + ".grid.sum")
-@mock.patch(__name__ + ".grid.warn_column_total")
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "sum")
+@mock.patch.object(grid, "warn_column_total")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_floating_point_diffs_ok(
     mock_ledger_output, mock_warn, mock_sum, test_input
 ):
@@ -354,7 +354,7 @@ def test_get_column_accounts_floating_point_diffs_ok(
     mock_warn.assert_not_called()
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_no_total(mock_ledger_output):
     output = dedent("""\
                      $ 17.37  expenses: car: gas""")
@@ -366,7 +366,7 @@ def test_get_column_accounts_no_total(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_accounts_no_values(mock_ledger_output):
     output = ""
     mock_ledger_output.return_value = output
@@ -376,7 +376,7 @@ def test_get_column_accounts_no_values(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_payees(mock_ledger_output):
     output = dedent("""\
         food and stuff
@@ -414,7 +414,7 @@ def test_get_column_payees(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_column_payees")
+@mock.patch.object(grid, "get_column_payees")
 def test_get_columns_payees(mock_get_column_payees):
     bratwurst_column = {"zig": 17.37, "zag": 6.50}
     knockwurst_column = {"blitz": 28.19, "krieg": 500.10}
@@ -435,7 +435,7 @@ def test_get_columns_payees(mock_get_column_payees):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_networth_year(mock_ledger_output):
     output = dedent("""\
                   $ 8,270.61  assets
@@ -450,7 +450,7 @@ def test_get_column_networth_year(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_networth_month(mock_ledger_output):
     output = dedent("""\
                   $ 8,270.61  assets
@@ -465,7 +465,7 @@ def test_get_column_networth_month(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_networth_month_different_date_format(mock_ledger_output):
     settings_getter.settings = MockSettingsAltDateFormat()
     output = dedent("""\
@@ -481,7 +481,7 @@ def test_get_column_networth_month_different_date_format(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_networth_default_networth_accounts(mock_ledger_output):
     """get_column_networth should use a default for NETWORTH_ACCOUNTS
     if the setting is not present"""
@@ -499,7 +499,7 @@ def test_get_column_networth_default_networth_accounts(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_networth_tomorrow_and_no_result(mock_ledger_output):
     mock_ledger_output.return_value = ""
     expected = {"net worth": 0.0}
@@ -509,7 +509,7 @@ def test_get_column_networth_tomorrow_and_no_result(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output")
+@mock.patch.object(grid, "get_ledger_output")
 def test_get_column_networth_only_assets(mock_ledger_output):
     mock_ledger_output.return_value = "          $ 1,472.34  assets"
     expected = {"net worth": 1472.34}
@@ -519,7 +519,7 @@ def test_get_column_networth_only_assets(mock_ledger_output):
     )
 
 
-@mock.patch(__name__ + ".grid.get_column_networth")
+@mock.patch.object(grid, "get_column_networth")
 def test_get_columns_networth_and_current(mock_get_column_networth):
     fred_column = {"net worth": 11.23}
     barney_column = {"net worth": 44.56}
@@ -542,7 +542,7 @@ def test_get_columns_networth_and_current(mock_get_column_networth):
     )
 
 
-@mock.patch(__name__ + ".grid.get_column_accounts")
+@mock.patch.object(grid, "get_column_accounts")
 def test_get_columns(mock_get_column_accounts):
     lemon_column = {
         "expenses: car: gas": 17.37,
@@ -576,7 +576,7 @@ def test_get_columns(mock_get_column_accounts):
     )
 
 
-@mock.patch(__name__ + ".grid.get_column_accounts")
+@mock.patch.object(grid, "get_column_accounts")
 def test_get_columns_with_current(mock_get_column_accounts):
     lemon_column = {"expenses: widgets": 1001.78}
     lime_column = {"expenses: unicorns": -10123.55}
@@ -699,7 +699,7 @@ expected_rows_no_total = [
         (("row", 0, False, True), expected_rows_no_total),
     ],
 )
-@mock.patch(__name__ + ".grid.get_grid")
+@mock.patch.object(grid, "get_grid")
 def test_get_rows(mock_get_grid, test_input, expected):
     mock_get_grid.return_value = {
         "expenses: car: gas": {"lemon": 100, "lime": 10},
@@ -720,7 +720,7 @@ def test_get_rows(mock_get_grid, test_input, expected):
     assert actual == expected
 
 
-@mock.patch(__name__ + ".grid.get_grid")
+@mock.patch.object(grid, "get_grid")
 def test_get_rows_single_column(mock_get_grid):
     mock_get_grid.return_value = {
         "expenses: car: gas": {"lemon": 100},
@@ -739,7 +739,7 @@ def test_get_rows_single_column(mock_get_grid):
     assert actual == expected
 
 
-@mock.patch(__name__ + ".grid.get_grid")
+@mock.patch.object(grid, "get_grid")
 def test_get_rows_single_row(mock_get_grid):
     mock_get_grid.return_value = {"expenses: car: gas": {"lemon": 100, "lime": 10}}
     row_headers = {"expenses: car: gas"}
@@ -753,7 +753,7 @@ def test_get_rows_single_row(mock_get_grid):
     assert actual == expected
 
 
-@mock.patch(__name__ + ".grid.get_grid")
+@mock.patch.object(grid, "get_grid")
 def test_get_rows_single_row_and_column(mock_get_grid):
     mock_get_grid.return_value = {"expenses: car: gas": {"lemon": 100}}
     row_headers = {"expenses: car: gas"}
@@ -871,10 +871,10 @@ def test_get_flat_report_single_row_and_column():
     assert Colorable.get_plain_string(report) == expected
 
 
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_month(mock_pnames, mock_cols, mock_rows, mock_report):
     period_names, row_headers, columns, rows, flat_report = (
         ("garlic", "paprika"),
@@ -899,10 +899,10 @@ def test_get_grid_report_month(mock_pnames, mock_cols, mock_rows, mock_report):
     mock_report.assert_called_once_with(rows, networth=False)
 
 
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_year(mock_pnames, mock_cols, mock_rows, mock_report):
     # this test wants to make sure unit was set correctly, along
     # with passing through args depth, payee, and limit appropriately
@@ -939,10 +939,10 @@ def test_get_grid_report_year(mock_pnames, mock_cols, mock_rows, mock_report):
     )
 
 
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_flat_transposed(
     mock_pnames, mock_cols, mock_rows, mock_report
 ):
@@ -963,11 +963,11 @@ def test_get_grid_report_flat_transposed(
     mock_report.assert_called_once_with(expected_rows, networth=False)
 
 
-@mock.patch(__name__ + ".grid.get_csv_report")
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_csv_report")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_csv(
     mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
 ):
@@ -986,11 +986,11 @@ def test_get_grid_report_csv(
     assert not mock_flat_report.called
 
 
-@mock.patch(__name__ + ".grid.get_csv_report")
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_csv_report")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_csv_transposed(
     mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
 ):
@@ -1009,11 +1009,11 @@ def test_get_grid_report_csv_transposed(
     assert not mock_flat_report.called
 
 
-@mock.patch(__name__ + ".grid.get_csv_report")
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_csv_report")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_tab(
     mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
 ):
@@ -1032,11 +1032,11 @@ def test_get_grid_report_tab(
     assert not mock_flat_report.called
 
 
-@mock.patch(__name__ + ".grid.get_csv_report")
-@mock.patch(__name__ + ".grid.get_flat_report")
-@mock.patch(__name__ + ".grid.get_rows")
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_csv_report")
+@mock.patch.object(grid, "get_flat_report")
+@mock.patch.object(grid, "get_rows")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_tab_without_csv(
     mock_pnames, mock_cols, mock_rows, mock_flat_report, mock_csv_report
 ):
@@ -1056,15 +1056,15 @@ def test_get_grid_report_tab_without_csv(
     assert not mock_flat_report.called
 
 
-@mock.patch(__name__ + ".grid.get_ledger_output", return_value="")
+@mock.patch.object(grid, "get_ledger_output", return_value="")
 def test_get_grid_report_no_period_names(mock_ledger_output):
     # no results from initial ledger query for periods
     args, ledger_args = grid.get_args([])
     assert grid.get_grid_report(args, ledger_args) == ""
 
 
-@mock.patch(__name__ + ".grid.get_columns")
-@mock.patch(__name__ + ".grid.get_period_names")
+@mock.patch.object(grid, "get_columns")
+@mock.patch.object(grid, "get_period_names")
 def test_get_grid_report_no_results(mock_pnames, mock_cols):
     """Queries that return period names but not row headers should
     return no results"""
@@ -1136,8 +1136,8 @@ def test_get_flat_report_header_lists(test_input, expected):
     assert grid.get_flat_report_header_lists(*test_input) == expected
 
 
-@mock.patch(__name__ + ".grid.print")
-@mock.patch(__name__ + ".grid.get_grid_report")
+@mock.patch.object(grid, "print")
+@mock.patch.object(grid, "get_grid_report")
 def test_main(mock_get_grid_report, mock_print):
     mock_get_grid_report.return_value = "bananas!"
     test_args = ("-y", "xyz")
@@ -1147,8 +1147,8 @@ def test_main(mock_get_grid_report, mock_print):
     mock_print.assert_called_once_with("bananas!", end="")
 
 
-@mock.patch(__name__ + ".grid.print")
-@mock.patch(__name__ + ".grid.get_grid_report")
+@mock.patch.object(grid, "print")
+@mock.patch.object(grid, "get_grid_report")
 def test_main_no_color(mock_get_grid_report, mock_print):
     mock_get_grid_report.return_value = "\x1b[0;33mbananas!\x1b[0m"
     test_args = ("--no-color",)
@@ -1158,9 +1158,9 @@ def test_main_no_color(mock_get_grid_report, mock_print):
     mock_print.assert_called_once_with("bananas!", end="")
 
 
-@mock.patch(__name__ + ".grid.Colorable.get_plain_string")
-@mock.patch(__name__ + ".grid.print")
-@mock.patch(__name__ + ".grid.get_grid_report")
+@mock.patch.object(grid.Colorable, "get_plain_string")
+@mock.patch.object(grid, "print")
+@mock.patch.object(grid, "get_grid_report")
 def test_main_csv_no_color(mock_get_grid_report, mock_print, mock_colorable):
     # csv is already not colored so no reason to uncolor
     mock_get_grid_report.return_value = "bananas!"

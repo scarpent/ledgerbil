@@ -13,7 +13,7 @@ from unittest import mock
 import pytest
 
 from .. import __main__ as main
-from .. import ledgerbil
+from .. import ledgerbil, settings_getter
 from ..ledgerbilexceptions import ERROR_RETURN_VALUE
 from .test_ledgerbil import BAD_SCHEDULE_CONFIG_ERROR, SORTED, UNSORTED
 from .test_schedulefile import schedule_testdata
@@ -81,3 +81,33 @@ def test_reconcile_takes_precedence_over_schedule_and_sort(ledger_file):
     run_reconciler.assert_called_once()
     run_scheduler.assert_not_called()
     assert read(journal) == dedent(UNSORTED)
+
+
+def test_parsed():
+    with mock.patch.object(ledgerbil, "run_ledgerbil", return_value=3) as run:
+        assert main.main(["-r", "blah", "-f", "fubar", "-f", "two"]) == 3
+    args = run.call_args.args[0]
+    assert args.subcommand is None
+    assert args.reconcile == "blah"
+    assert args.file == ["fubar", "two"]
+
+
+def test_returns_error_code():
+    assert main.main(["-r", "borogoves"]) == ERROR_RETURN_VALUE
+
+
+def test_unrecognized_argument():
+    with pytest.raises(SystemExit) as excinfo:
+        main.main(["-f", "fubar", "--bogus"])
+    assert excinfo.value.code == 2
+
+
+def test_config_option(tmp_path):
+    config = tmp_path / "other.toml"
+    config.write_text('investment_default_accounts = "from other config"\n')
+    with mock.patch.object(ledgerbil, "run_ledgerbil") as run:
+        main.main(["--config", str(config), "-R"])
+    assert run.call_args.args[0].reconciled_status
+    assert settings_getter.get_setting("INVESTMENT_DEFAULT_ACCOUNTS") == (
+        "from other config"
+    )

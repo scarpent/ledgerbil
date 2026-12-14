@@ -5,8 +5,8 @@ import pytest
 from .. import passthrough
 
 
-@mock.patch(__name__ + ".passthrough.print")
-@mock.patch(__name__ + ".passthrough.get_ledger_output")
+@mock.patch.object(passthrough, "print")
+@mock.patch.object(passthrough, "get_ledger_output")
 def test_main(mock_ledger_output, mock_print):
     bill_the_cat_sayeth = "ACKPHFT THBBFT!!"
     mock_ledger_output.return_value = bill_the_cat_sayeth
@@ -16,9 +16,9 @@ def test_main(mock_ledger_output, mock_print):
     mock_print.assert_called_once_with(bill_the_cat_sayeth)
 
 
-@mock.patch(__name__ + ".passthrough.print")
-@mock.patch(__name__ + ".passthrough.get_ledger_command")
-@mock.patch(__name__ + ".passthrough.get_ledger_output")
+@mock.patch.object(passthrough, "print")
+@mock.patch.object(passthrough, "get_ledger_command")
+@mock.patch.object(passthrough, "get_ledger_output")
 def test_main_with_command(mock_ledger_output, mock_ledger_cmd, mock_print):
     bill_the_cat_sayeth = "ACKPHFT THBBFT!!"
     mock_ledger_output.return_value = bill_the_cat_sayeth
@@ -29,9 +29,9 @@ def test_main_with_command(mock_ledger_output, mock_ledger_cmd, mock_print):
     mock_print.assert_has_calls([mock.call("a b"), mock.call(bill_the_cat_sayeth)])
 
 
-@mock.patch(__name__ + ".passthrough.print")
-@mock.patch(__name__ + ".passthrough.get_ledger_command")
-@mock.patch(__name__ + ".passthrough.get_ledger_output")
+@mock.patch.object(passthrough, "print")
+@mock.patch.object(passthrough, "get_ledger_command")
+@mock.patch.object(passthrough, "get_ledger_output")
 def test_main_no_args(mock_ledger_output, mock_ledger_cmd, mock_print):
     passthrough.main(["--command"])
     mock_ledger_cmd.assert_not_called()

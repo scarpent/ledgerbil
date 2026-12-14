@@ -26,7 +26,7 @@ def setup_function():
     settings_getter.settings = MockSettings()
 
 
-@mock.patch(__name__ + ".investments.print")
+@mock.patch.object(investments, "print")
 def test_warn_negative_dollars(mock_print):
     expected = 'Negative dollar amount -10 for "blah".'
     investments.warn_negative_dollars("-10", "blah")
@@ -83,8 +83,8 @@ def test_get_investment_command_options_account_with_spaces():
     assert actual == expected
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_ledger_output")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_ledger_output")
 def test_get_lines_default_args(mock_get_ledger_output, mock_print):
     args = investments.get_args([])
     mock_get_ledger_output.return_value = "1\n2\n3"
@@ -99,8 +99,8 @@ def test_get_lines_default_args(mock_get_ledger_output, mock_print):
     assert not mock_print.called
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_ledger_output")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_ledger_output")
 def test_get_lines_with_args(mock_get_ledger_output, mock_print):
     args = investments.get_args(["--accounts", "fu bar", "--end", "ing"])
     mock_get_ledger_output.return_value = "1\n2\n3"
@@ -112,8 +112,8 @@ def test_get_lines_with_args(mock_get_ledger_output, mock_print):
     assert not mock_print.called
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_ledger_output")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_ledger_output")
 def test_get_lines_shares_and_alt_defaults(mock_get_ledger_output, mock_print):
     settings_getter.settings = MockSettingsAltDefaults()
     args = investments.get_args([])
@@ -130,8 +130,8 @@ def test_get_lines_shares_and_alt_defaults(mock_get_ledger_output, mock_print):
     assert not mock_print.called
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_ledger_output")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_ledger_output")
 def test_get_lines_print_command(mock_get_ledger_output, mock_print):
     args = investments.get_args(["--command"])
     mock_get_ledger_output.return_value = "1\n2\n3"
@@ -150,7 +150,7 @@ def test_get_lines_print_command(mock_get_ledger_output, mock_print):
     mock_print.assert_called_once_with(expected_print)
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_get_investment_report(mock_ledger_output):
     shares = [
         "            $ 189.00",
@@ -191,7 +191,7 @@ def test_get_investment_report(mock_ledger_output):
     assert report.strip() == expected
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_get_investment_report_matching_shares_and_symbol(mock_ledger_output):
     shares = [
         "            $ 189.00",
@@ -234,7 +234,7 @@ def test_get_investment_report_matching_shares_and_symbol(mock_ledger_output):
     assert report.strip() == expected
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_zero_dollar_amount(mock_ledger_output):
     shares = [
         "        10.000 abcdx",
@@ -258,7 +258,7 @@ def test_zero_dollar_amount(mock_ledger_output):
     assert report.strip() == expected
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_get_investment_report_single_line(mock_ledger_output):
     shares = ["        15.000 qwrty  assets: ira: glass idx"]
     dollars = ["            $ 150.00  assets: ira: glass idx"]
@@ -271,8 +271,8 @@ def test_get_investment_report_single_line(mock_ledger_output):
     assert report.strip() == expected
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_lines")
 def test_less_than_zero(mock_ledger_output, mock_print):
     shares = ["        -0.103 abcdx  assets: 401k: big co 500 idx"]
     dollars = ["             $ -8.31  assets: 401k: big co 500 idx"]
@@ -290,8 +290,8 @@ def test_less_than_zero(mock_ledger_output, mock_print):
     assert expected_print in actual_print
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_lines")
 def test_less_than_zero_cash(mock_ledger_output, mock_print):
     shares = ["        $ -10.00  cash"]
     dollars = ["             $ -10.00  cash"]
@@ -309,7 +309,7 @@ def test_less_than_zero_cash(mock_ledger_output, mock_print):
     assert expected_print in actual_print
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_less_than_one_share(mock_ledger_output):
     shares = ["         0.001 abcdx  assets: 401k: big co 500 idx"]
     dollars = ["              $ 0.08  assets: 401k: big co 500 idx"]
@@ -322,7 +322,7 @@ def test_less_than_one_share(mock_ledger_output):
     assert report.strip() == expected
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_assertion_for_non_matching_shares_regex(mock_ledger_output):
     shares = ["bad abcdx  assets: blah: blah"]
     dollars = ["              $ 0.08  assets: 401k: big co 500 idx"]
@@ -334,7 +334,7 @@ def test_assertion_for_non_matching_shares_regex(mock_ledger_output):
     assert str(excinfo.value) == expected
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_assertion_for_non_matching_dollar_regex(mock_ledger_output):
     shares = ["         0.001 abcdx  assets: 401k: big co 500 idx"]
     dollars = ["bad assets: fu: bar"]
@@ -346,7 +346,7 @@ def test_assertion_for_non_matching_dollar_regex(mock_ledger_output):
     assert str(excinfo.value) == expected
 
 
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "get_lines")
 def test_assertion_for_non_matching_accounts(mock_ledger_output):
     shares = ["         0.001 abcdx  assets: fu"]
     dollars = ["              $ 0.08  assets: bar"]
@@ -358,8 +358,8 @@ def test_assertion_for_non_matching_accounts(mock_ledger_output):
     assert str(excinfo.value) == expected
 
 
-@mock.patch(__name__ + ".investments.print")
-@mock.patch(__name__ + ".investments.get_lines")
+@mock.patch.object(investments, "print")
+@mock.patch.object(investments, "get_lines")
 def test_main(mock_get_lines, mock_print):
     shares = ["        15.000 qwrty  assets: ira: glass idx"]
     dollars = ["            $ 150.00  assets: ira: glass idx"]
@@ -371,8 +371,8 @@ def test_main(mock_get_lines, mock_print):
     assert mock_print.call_args[1] == {"end": ""}
 
 
-@mock.patch(__name__ + ".investments.get_args")
-@mock.patch(__name__ + ".investments.get_investment_report")
+@mock.patch.object(investments, "get_args")
+@mock.patch.object(investments, "get_investment_report")
 def test_main_no_params(mock_get_investment_report, mock_get_args):
     investments.main()
     mock_get_args.assert_called_once_with([])

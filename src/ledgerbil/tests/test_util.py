@@ -159,7 +159,7 @@ def test_parse_args_good(test_input, expected):
 )
 def test_parse_args_bad(test_input, expected):
     expected_print = "*** No closing quotation"
-    with mock.patch(__name__ + ".util.print") as mock_print:
+    with mock.patch.object(util, "print") as mock_print:
         assert util.parse_args(test_input) == expected
     mock_print.assert_called_once_with(expected_print)
 
@@ -224,7 +224,7 @@ def test_get_colored_amount(test_input, expected):
     assert util.get_colored_amount(*test_input) == expected
 
 
-@mock.patch(__name__ + ".util.print")
+@mock.patch.object(util, "print")
 def test_handle_error(mock_print):
     return_value = util.handle_error("this is a test")
     assert return_value == util.ERROR_RETURN_VALUE

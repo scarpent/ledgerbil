@@ -4,43 +4,25 @@ from unittest import mock
 import pytest
 
 from .. import __main__ as main
-from .. import settings_getter
+from .. import ledgerbil, settings_getter
+from ..ledgershell import grid, investments
 
 # add_parser binds each module's run function as the parser's func when the
 # parser is built, so patching run before calling main.main is enough
 
 
-@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil")
+@mock.patch.object(ledgerbil, "run_ledgerbil")
 def test_no_args_prints_help(mock_run, capsys):
     assert main.main([]) == 0
     assert capsys.readouterr().out.startswith("usage: ledgerbil")
     mock_run.assert_not_called()
 
 
-@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil")
+@mock.patch.object(ledgerbil, "run_ledgerbil")
 def test_argv_none_uses_sys_argv(mock_run):
     with mock.patch("sys.argv", ["/script", "reconcile", "-s"]):
         main.main()
     assert mock_run.call_args.args[0].reconciled_status
-
-
-@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil", return_value=3)
-def test_legacy_options(mock_run):
-    assert main.main(["-r", "blah", "-f", "fubar", "-f", "two"]) == 3
-    args = mock_run.call_args.args[0]
-    assert args.subcommand is None
-    assert args.reconcile == "blah"
-    assert args.file == ["fubar", "two"]
-
-
-def test_legacy_returns_error_code():
-    assert main.main(["-r", "borogoves"]) == 1
-
-
-def test_legacy_unrecognized_argument():
-    with pytest.raises(SystemExit) as excinfo:
-        main.main(["-f", "fubar", "--bogus"])
-    assert excinfo.value.code == 2
 
 
 core_defaults = {
@@ -89,7 +71,7 @@ core_defaults = {
         ),
     ],
 )
-@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil", return_value=5)
+@mock.patch.object(ledgerbil, "run_ledgerbil", return_value=5)
 def test_core_commands(mock_run, argv, expected):
     assert main.main(argv) == 5
     args = mock_run.call_args.args[0]
@@ -140,7 +122,7 @@ def test_schedule_without_schedule_file_is_error(capsys):
         ),
     ],
 )
-@mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil", return_value=5)
+@mock.patch.object(ledgerbil, "run_ledgerbil", return_value=5)
 def test_core_commands_default_files(mock_run, argv, expected, sample_settings):
     paths = {
         "JOURNAL": sample_settings.JOURNAL_FILE,
@@ -164,7 +146,7 @@ def test_default_files_are_relative_to_config(sample_settings):
     assert sample_settings.SCHEDULE_FILE.endswith("sample/schedule.ldg")
 
 
-@mock.patch("ledgerbil.ledgerbil.print_next_scheduled_date", return_value=None)
+@mock.patch.object(ledgerbil, "print_next_scheduled_date", return_value=None)
 def test_schedule_next_date_runs(mock_print):
     main.main(["schedule", "s.ldg", "-n"])
     mock_print.assert_called_once_with("s.ldg")
@@ -217,7 +199,7 @@ def test_passthrough_commands(argv, module, ledger_args):
 
 
 def test_grid_args_parsed():
-    with mock.patch("ledgerbil.ledgershell.grid.run") as mock_run:
+    with mock.patch.object(grid, "run") as mock_run:
         main.main(["grid", "-m", "--depth", "2"])
     args = mock_run.call_args.args[0]
     assert args.month
@@ -244,7 +226,7 @@ def test_other_commands(argv, target):
 
 
 def test_investments_args_parsed():
-    with mock.patch("ledgerbil.ledgershell.investments.run") as mock_run:
+    with mock.patch.object(investments, "run") as mock_run:
         main.main(["inv", "-a", "blah", "-e", "fubar"])
     args = mock_run.call_args.args[0]
     assert (args.accounts, args.end) == ("blah", "fubar")
@@ -287,7 +269,7 @@ def test_config_option(other_config, position):
         "before_equals": [f"--config={other_config}", "inv"],
         "after": ["inv", "--config", other_config],
     }[position]
-    with mock.patch("ledgerbil.ledgershell.investments.run") as mock_run:
+    with mock.patch.object(investments, "run") as mock_run:
         main.main(argv)
     # loaded before the parser was built, so it supplies the default
     assert mock_run.call_args.args[0].accounts == "from other config"
@@ -296,9 +278,9 @@ def test_config_option(other_config, position):
     )
 
 
-def test_config_option_with_legacy_options(other_config):
-    with mock.patch("ledgerbil.__main__.ledgerbil.run_ledgerbil") as mock_run:
-        main.main(["--config", other_config, "-R"])
+def test_config_option_with_core_command(other_config):
+    with mock.patch.object(ledgerbil, "run_ledgerbil") as mock_run:
+        main.main(["--config", other_config, "reconcile", "-s"])
     assert mock_run.call_args.args[0].reconciled_status
     assert settings_getter.get_setting("INVESTMENT_DEFAULT_ACCOUNTS") == (
         "from other config"

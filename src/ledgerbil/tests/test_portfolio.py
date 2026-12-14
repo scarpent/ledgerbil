@@ -118,7 +118,7 @@ portfolio_json_data = """\
 portfolio_data = json.loads(portfolio_json_data)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_no_matches(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "qwertyable"])
@@ -126,7 +126,7 @@ def test_get_portfolio_report_no_matches(mock_get_data):
     assert portfolio.get_portfolio_report(args) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_no_matches_with_labels(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "big", "--labels", "gah"])
@@ -134,7 +134,7 @@ def test_get_portfolio_report_no_matches_with_labels(mock_get_data):
     assert portfolio.get_portfolio_report(args) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_performance_report_no_yearly_data(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "bonds idx 2"])
@@ -142,7 +142,7 @@ def test_get_performance_report_no_yearly_data(mock_get_data):
     assert portfolio.get_portfolio_report(args) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_performance_report_no_yearly_data_with_labels(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "401k", "--labels", "smactive"])
@@ -150,7 +150,7 @@ def test_get_performance_report_no_yearly_data_with_labels(mock_get_data):
     assert portfolio.get_portfolio_report(args) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_compare_no_matches(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "qwertyable", "--compare"])
@@ -158,7 +158,7 @@ def test_get_portfolio_report_compare_no_matches(mock_get_data):
     assert portfolio.get_portfolio_report(args) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_performance_report_compare_no_yearly_data(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "bonds idx 2", "--compare"])
@@ -166,8 +166,8 @@ def test_get_performance_report_compare_no_yearly_data(mock_get_data):
     assert portfolio.get_portfolio_report(args) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_performance_report")
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_performance_report")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_performance(mock_get_data, mock_get_perf):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "big co 500 idx"])
@@ -176,7 +176,7 @@ def test_get_portfolio_report_performance(mock_get_data, mock_get_perf):
     mock_get_perf.assert_called_once_with(*expected)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_history(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "idx", "--history"])
@@ -184,7 +184,7 @@ def test_get_portfolio_report_history(mock_get_data, golden):
     golden(report)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_list(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "401k", "--list"])
@@ -192,7 +192,7 @@ def test_get_portfolio_report_list(mock_get_data, golden):
     golden(report)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_list_account_limited(mock_get_data):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "idx$", "--list"])
@@ -206,7 +206,7 @@ def test_get_portfolio_report_list_account_limited(mock_get_data):
     )
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_compare_accounts(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--accounts", "401k", "--compare"])
@@ -214,7 +214,7 @@ def test_get_portfolio_report_compare_accounts(mock_get_data, golden):
     golden(report)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_compare_accounts_no_current_value(mock_get_data):
     mock_get_data.return_value = portfolio_data
     accounts = [portfolio_data[CLOSED]]
@@ -234,7 +234,7 @@ def test_get_portfolio_report_compare_accounts_no_current_value(mock_get_data):
     assert Colorable.get_plain_string(comparison_report) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_compare_labels(mock_get_data, golden):
     """this also tests that if a label has no years, it will be ignored"""
     mock_get_data.return_value = portfolio_data
@@ -243,7 +243,7 @@ def test_get_portfolio_report_compare_labels(mock_get_data, golden):
     golden(report)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_get_portfolio_report_compare_labels_account_only(mock_get_data, golden):
     mock_get_data.return_value = portfolio_data
     args = portfolio.get_args(["--labels", "401k smactive", "--compare-accounts"])
@@ -251,7 +251,7 @@ def test_get_portfolio_report_compare_labels_account_only(mock_get_data, golden)
     golden(report)
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_account_matching_all(mock_get_data):
     mock_get_data.return_value = portfolio_data
     matched_accounts, _, included_years = portfolio.get_matching_accounts("")
@@ -261,7 +261,7 @@ def test_account_matching_all(mock_get_data):
     assert matched_accounts == expected_matched
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_account_matching_regex(mock_get_data):
     mock_get_data.return_value = portfolio_data
     matched_accounts, _, included_years = portfolio.get_matching_accounts("idx$")
@@ -270,7 +270,7 @@ def test_account_matching_regex(mock_get_data):
     assert included_years == expected_included_years
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_account_matching_labels(mock_get_data):
     mock_get_data.return_value = portfolio_data
     matched_accounts, matched_labels, _ = portfolio.get_matching_accounts(
@@ -280,7 +280,7 @@ def test_account_matching_labels(mock_get_data):
     assert matched_labels == {"smactive"}
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_account_matching_multiple_labels(mock_get_data):
     mock_get_data.return_value = portfolio_data
     matched_accounts, matched_labels, _ = portfolio.get_matching_accounts(
@@ -290,7 +290,7 @@ def test_account_matching_multiple_labels(mock_get_data):
     assert matched_labels == {"smactive", "large"}
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_data")
+@mock.patch.object(portfolio, "get_portfolio_data")
 def test_account_matching_multiple_labels_space_and_comma_stuff(mock_get_data):
     mock_get_data.return_value = portfolio_data
     matched_accounts, _, _ = portfolio.get_matching_accounts(
@@ -352,9 +352,7 @@ def test_get_formatted_gain(test_input, expected):
 def test_get_portfolio_data():
     jsondata = '{"key": "value"}'
     expected = {"key": "value"}
-    with mock.patch(
-        __name__ + ".portfolio.open", mock.mock_open(read_data=jsondata)
-    ) as m:
+    with mock.patch.object(portfolio, "open", mock.mock_open(read_data=jsondata)) as m:
         data = portfolio.get_portfolio_data()
 
     assert data == expected
@@ -731,8 +729,8 @@ def test_get_comparison_report_line_no_value():
     assert Colorable.get_plain_string(line) == expected
 
 
-@mock.patch(__name__ + ".portfolio.get_portfolio_report", return_value="hi!")
-@mock.patch(__name__ + ".portfolio.print")
+@mock.patch.object(portfolio, "get_portfolio_report", return_value="hi!")
+@mock.patch.object(portfolio, "print")
 def test_main(mock_print, mock_report):
     portfolio.main([])
     expected = "hi!"

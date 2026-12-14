@@ -55,21 +55,21 @@ def test_mock_process_object():
     assert str(excinfo.value) == "output must be type bytes"
 
 
-@mock.patch(__name__ + ".runner.subprocess.Popen")
+@mock.patch.object(runner.subprocess, "Popen")
 def test_get_ledger_output(mock_popen):
     mock_popen.return_value = MockProcess(output=b"blargle")
     output = runner.get_ledger_output()
     assert output == "blargle"
 
 
-@mock.patch(__name__ + ".runner.subprocess.Popen")
+@mock.patch.object(runner.subprocess, "Popen")
 def test_get_ledger_output_with_options(mock_popen):
     mock_popen.return_value = MockProcess(output=b"blargle")
     output = runner.get_ledger_output(("--arghh", "hooey"))
     assert output == "blargle"
 
 
-@mock.patch(__name__ + ".runner.subprocess.Popen")
+@mock.patch.object(runner.subprocess, "Popen")
 def test_get_ledger_output_stripping(mock_popen):
     mock_popen.return_value = MockProcess(output=b"   fubar   ")
     output = runner.get_ledger_output(("--arghh", "hooey"))
