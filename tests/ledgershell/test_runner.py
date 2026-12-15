@@ -14,9 +14,10 @@ def ledger_settings(sample_settings):
 
 
 class MockProcess:
-    def __init__(self, output=b"process output...", error=None):
+    def __init__(self, output=b"process output...", error=None, returncode=0):
         self.output = output
         self.error = error
+        self.returncode = returncode
 
         if not isinstance(output, bytes):
             raise TypeError("output must be type bytes")
@@ -70,3 +71,11 @@ def test_get_ledger_output_stripping(mock_popen):
     mock_popen.return_value = MockProcess(output=b"   fubar   ")
     output = runner.get_ledger_output(("--arghh", "hooey"))
     assert output == "   fubar"
+
+
+@mock.patch.object(runner.subprocess, "Popen")
+def test_get_ledger_output_ledger_fails(mock_popen):
+    mock_popen.return_value = MockProcess(output=b"", returncode=1)
+    with pytest.raises(SystemExit) as excinfo:
+        runner.get_ledger_output(("bal",))
+    assert excinfo.value.code == "ledgerbil: ledger failed (exit status 1)"

@@ -1,5 +1,6 @@
 import argparse
 import csv
+import os
 import re
 import sys
 from collections import defaultdict
@@ -231,23 +232,17 @@ def get_period_names(args, ledger_args, unit="year"):
 
 
 def get_columns(args, ledger_args, period_names, current_period=None):
+    def get_period_column(period_name):
+        ending = ("--end", "tomorrow") if period_name == current_period else ()
+        return get_column(args, ledger_args, period_name, ending)
 
-    with futures.ThreadPoolExecutor(max_workers=50) as executor:
-        to_do = []
-        ending = ()
-        for period_name in period_names:
-            if current_period and current_period == period_name:
-                ending = ("--end", "tomorrow")
+    # Each worker waits on a ledger process that keeps a cpu busy, so more
+    # workers than cpus is slower. If a period fails or we're interrupted,
+    # map cancels the periods that haven't started.
+    with futures.ThreadPoolExecutor(max_workers=os.process_cpu_count()) as executor:
+        columns = dict(executor.map(get_period_column, period_names))
 
-            future = executor.submit(get_column, args, ledger_args, period_name, ending)
-            to_do.append(future)
-
-        row_headers = set()
-        columns = {}
-        for future in futures.as_completed(to_do):
-            period_name, column = future.result()
-            row_headers.update(column.keys())
-            columns[period_name] = column
+    row_headers = {header for column in columns.values() for header in column}
 
     return row_headers, columns
 
@@ -419,7 +414,8 @@ def get_rows(
     grid = get_grid(row_headers, columns)
 
     rows = []
-    for row_header in row_headers:
+    # Sorted so that rows with equal amounts have a consistent order
+    for row_header in sorted(row_headers):
         amounts = [grid[row_header].get(pn, 0) for pn in period_names]
         rows.append(amounts + [sum(amounts)] + [row_header])
 

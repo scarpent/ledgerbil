@@ -1,3 +1,4 @@
+import time
 from datetime import date
 from textwrap import dedent
 from unittest import mock
@@ -404,13 +405,17 @@ def test_get_column_payees(mock_ledger_output):
     )
 
 
+def by_period(columns):
+    """A side_effect that doesn't depend on the order threads run in."""
+    return lambda period_name, *args: columns[period_name]
+
+
 @mock.patch.object(grid, "get_column_payees")
 def test_get_columns_payees(mock_get_column_payees, parse_cli):
     bratwurst_column = {"zig": 17.37, "zag": 6.50}
     knockwurst_column = {"blitz": 28.19, "krieg": 500.10}
-    mock_get_column_payees.side_effect = [bratwurst_column, knockwurst_column]
-
     expected_columns = {"bratwurst": bratwurst_column, "knockwurst": knockwurst_column}
+    mock_get_column_payees.side_effect = by_period(expected_columns)
     expected_payees = {"zig", "zag", "blitz", "krieg"}
 
     args, ledger_args = parse_cli("grid", "--payees", "fu", "bar")
@@ -421,7 +426,8 @@ def test_get_columns_payees(mock_get_column_payees, parse_cli):
     assert payees == expected_payees
     assert columns == expected_columns
     mock_get_column_payees.assert_has_calls(
-        [mock.call("bratwurst", ledger_args), mock.call("knockwurst", ledger_args)]
+        [mock.call("bratwurst", ledger_args), mock.call("knockwurst", ledger_args)],
+        any_order=True,
     )
 
 
@@ -520,7 +526,9 @@ def test_get_column_networth_only_assets(mock_ledger_output):
 def test_get_columns_networth_and_current(mock_get_column_networth, parse_cli):
     fred_column = {"net worth": 11.23}
     barney_column = {"net worth": 44.56}
-    mock_get_column_networth.side_effect = [fred_column, barney_column]
+    mock_get_column_networth.side_effect = by_period(
+        {"fred": fred_column, "tomorrow": barney_column}
+    )
 
     expected_columns = {"fred": fred_column, "barney": barney_column}
     expected_row_headers = {"net worth"}
@@ -535,7 +543,8 @@ def test_get_columns_networth_and_current(mock_get_column_networth, parse_cli):
     assert row_headers == expected_row_headers
     assert columns == expected_columns
     mock_get_column_networth.assert_has_calls(
-        [mock.call("fred", ledger_args), mock.call("tomorrow", ledger_args)]
+        [mock.call("fred", ledger_args), mock.call("tomorrow", ledger_args)],
+        any_order=True,
     )
 
 
@@ -551,9 +560,8 @@ def test_get_columns(mock_get_column_accounts, parse_cli):
         "expenses: widgets": 500.10,
         "expenses: unicorns": -10123.55,
     }
-    mock_get_column_accounts.side_effect = [lemon_column, lime_column]
-
     expected_columns = {"lemon": lemon_column, "lime": lime_column}
+    mock_get_column_accounts.side_effect = by_period(expected_columns)
     expected_accounts = {
         "expenses: car: gas",
         "expenses: car: maintenance",
@@ -569,7 +577,8 @@ def test_get_columns(mock_get_column_accounts, parse_cli):
     assert accounts == expected_accounts
     assert columns == expected_columns
     mock_get_column_accounts.assert_has_calls(
-        [mock.call("lemon", ledger_args, 0), mock.call("lime", ledger_args, 0)]
+        [mock.call("lemon", ledger_args, 0), mock.call("lime", ledger_args, 0)],
+        any_order=True,
     )
 
 
@@ -577,9 +586,8 @@ def test_get_columns(mock_get_column_accounts, parse_cli):
 def test_get_columns_with_current(mock_get_column_accounts, parse_cli):
     lemon_column = {"expenses: widgets": 1001.78}
     lime_column = {"expenses: unicorns": -10123.55}
-    mock_get_column_accounts.side_effect = [lemon_column, lime_column]
-
     expected_columns = {"lemon": lemon_column, "lime": lime_column}
+    mock_get_column_accounts.side_effect = by_period(expected_columns)
     expected_accounts = {"expenses: unicorns", "expenses: widgets"}
 
     args, ledger_args = parse_cli("grid", "salt!")
@@ -595,8 +603,38 @@ def test_get_columns_with_current(mock_get_column_accounts, parse_cli):
         [
             mock.call("lemon", ledger_args, 0),
             mock.call("lime", ledger_args + ("--end", "tomorrow"), 0),
-        ]
+        ],
+        any_order=True,
     )
+
+
+@mock.patch.object(grid.os, "process_cpu_count", return_value=1)
+@mock.patch.object(grid, "get_column_accounts")
+def test_get_columns_stops_after_failure(
+    mock_get_column_accounts, mock_cpu_count, parse_cli
+):
+    def fail_first(period_name, *args):
+        if period_name == "1900":
+            raise SystemExit("ledger failed")
+        time.sleep(0.01)  # so there's time to cancel the rest
+        return {}
+
+    mock_get_column_accounts.side_effect = fail_first
+    args, ledger_args = parse_cli("grid", "salt!")
+    period_names = tuple(str(year) for year in range(1900, 2000))
+
+    with pytest.raises(SystemExit):
+        grid.get_columns(args, ledger_args, period_names)
+
+    # A few may start before the rest are cancelled
+    assert mock_get_column_accounts.call_count < len(period_names)
+
+
+def test_get_rows_equal_amounts_are_in_name_order():
+    row_headers = {"e", "b", "d", "a", "c"}
+    columns = {"lemon": dict.fromkeys(row_headers, 10)}
+    rows = grid.get_rows(row_headers, columns, ("lemon",))
+    assert [row[-1] for row in rows[1:-1]] == ["a", "b", "c", "d", "e"]
 
 
 def test_get_grid():

@@ -15,4 +15,7 @@ def get_ledger_output(args=None):
     cmd = get_ledger_command(args)
     process = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     output, _ = process.communicate()
+    if process.returncode:
+        # ledger's own error message has already gone to stderr
+        raise SystemExit(f"ledgerbil: ledger failed (exit status {process.returncode})")
     return output.decode("utf-8").rstrip()
