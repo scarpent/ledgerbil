@@ -20,7 +20,7 @@
 import argparse
 import sys
 
-from ledgerbil import ledgerbil, portfolio, settings_getter
+from ledgerbil import ledgerbil, settings_getter
 from ledgerbil.ledgershell import grid, investments, passthrough
 
 CONFIG_HELP = (
@@ -64,7 +64,6 @@ def get_parser():
     grid.add_parser(subparsers, parents)
     investments.add_parser(subparsers, parents)
     passthrough.add_parser(subparsers, parents)
-    portfolio.add_parser(subparsers, parents)
 
     legacy = parser.add_argument_group("deprecated legacy switches")
     ledgerbil.add_arguments(legacy)

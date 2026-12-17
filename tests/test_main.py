@@ -233,8 +233,6 @@ def test_grid_args_parsed():
             ["investments", "-a", "blah", "-e", "fubar"],
             "ledgerbil.ledgershell.investments.run",
         ),
-        (["port"], "ledgerbil.portfolio.run"),
-        (["portfolio", "-a", "argh"], "ledgerbil.portfolio.run"),
     ],
 )
 def test_other_commands(argv, target):

@@ -219,20 +219,20 @@ def test_paths_outside_ledger_dir_stay_absolute(tmp_path):
         tmp_path,
         f"""\
         LEDGER_DIR = "{tmp_path / "ledger"}"
-        PORTFOLIO_FILE = "{tmp_path / "elsewhere" / "portfolio.json"}"
+        PRICES_FILE = "{tmp_path / "elsewhere" / "prices.db"}"
         RECONCILER_CACHE_FILE = "~/.cache_file"
         """,
     )
     legacy = convert_settings.load_legacy_settings(settings_py)
     values = convert_settings.convert(legacy)
-    assert values["PORTFOLIO_FILE"] == str(tmp_path / "elsewhere" / "portfolio.json")
+    assert values["PRICES_FILE"] == str(tmp_path / "elsewhere" / "prices.db")
     assert values["RECONCILER_CACHE_FILE"] == os.path.expanduser("~/.cache_file")
 
 
 def test_without_ledger_dir_paths_are_absolute(tmp_path):
-    settings_py = write_settings(tmp_path, '    PORTFOLIO_FILE = "/a/b.json"\n')
+    settings_py = write_settings(tmp_path, '    RECONCILER_CACHE_FILE = "/a/cache"\n')
     loaded = converted_settings(settings_py)
-    assert loaded.PORTFOLIO_FILE == "/a/b.json"
+    assert loaded.RECONCILER_CACHE_FILE == "/a/cache"
     assert loaded.LEDGER_DIR == str(tmp_path)  # the config's own directory
 
 

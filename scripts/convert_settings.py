@@ -45,7 +45,6 @@ LEGACY_SETTINGS_FILE = REPO_DIR / "ledgerbil" / "settings.py"
 # The settings that ledgerbil.toml reads relative to ledger_dir
 PATH_SETTINGS = (
     "PRICES_FILE",
-    "PORTFOLIO_FILE",
     "RECONCILER_CACHE_FILE",
 )
 
@@ -54,10 +53,12 @@ LEADING_KEYS = (
     "LEDGER_DIR",
     "LEDGER_FILES",
     "PRICES_FILE",
-    "PORTFOLIO_FILE",
     "RECONCILER_CACHE_FILE",
     "LEDGER_ARGS",
 )
+
+# Settings ledgerbil no longer uses, left out of ledgerbil.toml
+DROPPED_SETTINGS = ("PORTFOLIO_FILE",)
 
 # New in ledgerbil.toml; settings.py had nothing like them.
 NEW_SETTINGS_NOTE = """\
@@ -103,9 +104,12 @@ def convert(values):
 
     LEDGER_COMMAND becomes LEDGER_ARGS: ledgerbil.toml builds the command
     as "ledger" + ledger_args + "--price-db <prices_file>". Paths inside
-    LEDGER_DIR become relative to it.
+    LEDGER_DIR become relative to it. Settings ledgerbil no longer uses
+    are left out.
     """
-    values = dict(values)
+    values = {
+        key: value for key, value in values.items() if key not in DROPPED_SETTINGS
+    }
     ledger_dir = values.get("LEDGER_DIR")
     if ledger_dir:
         ledger_dir = values["LEDGER_DIR"] = os.path.abspath(

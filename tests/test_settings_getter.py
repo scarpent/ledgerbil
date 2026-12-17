@@ -148,7 +148,7 @@ def test_load_config_paths_relative_to_config_dir(tmp_path):
         """\
         ledger_files = ["a.ldg"]
         prices_file = "prices.db"
-        portfolio_file = "sub/portfolio.json"
+        schedule_file = "sub/schedule.ldg"
         ledger_args = ["--strict"]
         Investment_Default_Accounts = "ira"
         """,
@@ -159,7 +159,7 @@ def test_load_config_paths_relative_to_config_dir(tmp_path):
     assert loaded.LEDGER_DIR == data_dir
     assert loaded.LEDGER_FILES == ["a.ldg"]
     assert loaded.PRICES_FILE == os.path.join(data_dir, "prices.db")
-    assert loaded.PORTFOLIO_FILE == os.path.join(data_dir, "sub", "portfolio.json")
+    assert loaded.SCHEDULE_FILE == os.path.join(data_dir, "sub", "schedule.ldg")
     assert not hasattr(loaded, "RECONCILER_CACHE_FILE")
     assert not hasattr(loaded, "LEDGER_ARGS")
     assert loaded.LEDGER_COMMAND == (
@@ -202,7 +202,7 @@ def test_sample_config_loads():
     for ledger_file in loaded.LEDGER_FILES:
         assert os.path.isfile(os.path.join(loaded.LEDGER_DIR, ledger_file))
     assert os.path.isfile(loaded.PRICES_FILE)
-    assert os.path.isfile(loaded.PORTFOLIO_FILE)
+    assert os.path.isfile(loaded.SCHEDULE_FILE)
 
 
 def test_get_settings_loads_lazily_once(no_config_env, monkeypatch):

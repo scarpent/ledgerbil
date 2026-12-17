@@ -171,7 +171,6 @@ commands:
     grid                     ledger reports in year/month tables
     investments (inv)        nicer view of shares and dollars
     pass                     passthrough to ledger
-    portfolio (port)         standalone investment tracker
 
 deprecated legacy switches:
   -f, --file FILE            ledger file(s) to be processed
@@ -583,9 +582,6 @@ external program.
 The ledgershell programs use ledger to read and report on your data in
 different ways. None of them modify your data.
 
-(`portfolio` is listed with these, but isn't a ledgershell
-program, and currently has nothing to do with ledger or ledger data.)
-
 There is little documentation other than the code and `--help`, which is
 included below.
 
@@ -723,69 +719,6 @@ options:
   --config PATH  ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG and
                  looking in the current directory and its parents
   --command      print ledger command used
-```
-
-### portfolio (or port)
-
-If anything needs documentation, it's this oddball program. But then
-again, this is a particularly apt example of something tailored to my
-own interests.
-
-I once read some advice for simple investment tracking which I
-translated into an Excel spreadsheet, and then wrote a crazy mess of VBA
-code to work with it, and then tamed that code slightly when translating
-into an OpenOffice.org spreadsheet with its VBA-like macro language,
-and now have finally brought into ledgerbil with this thing. (You can
-decide for yourself how crazy is the current mess of code.)
-
-You can run it with the included [sample data](/sample), and one of the
-things it will produce is a report like this:
-
-![portfolio report example](docs/images/portfolio-report.png)
-
-```
-6 years, 4 accounts: 401k: big co 500 idx, 401k: bonds idx, ...
-
-year    contrib   transfers        value   gain %     gain val    all %    3yr %    5yr %
-2015    $ 1,000    $ 29,000     $ 33,093    20.62      $ 3,093    20.62
-2016    $ 8,235    $ 10,000     $ 59,407    19.14      $ 8,079    19.88
-2017      $ 750                 $ 81,322    35.40     $ 21,165    24.84    24.84
-2018                            $ 81,322     0.00          $ 0    18.11    17.28
-2019      $ 600    $ -5,000     $ 84,061     9.02      $ 7,139    16.23    13.86    16.23
-2020      $ 450                 $ 80,493    -4.77     $ -4,018    12.44     1.26    10.87
-       $ 11,035    $ 34,000                           $ 35,458
-```
-
-It is currently a breathtakingly manual process to add data to the
-`portfolio.json` file and I imagine few people will want to bother with
-it, even if it made any sense.
-
-```
-usage: ledgerbil portfolio [-h] [--config PATH] [-a REGEX] [-L LABELS] [-c]
-                           [-C] [-s SORT] [-H] [-l]
-
-Portfolio! This is currently independent of ledger data although
-eventually some integration would be swell. Uses a json data file
-to give you a simple yearly view of your investing portfolio.
-
-options:
-  -h, --help              show this help message and exit
-  --config PATH           ledgerbil.toml to use, ahead of $LEDGERBIL_CONFIG and looking in the current directory and its parents
-  -a, --accounts REGEX    include accounts that match this regex, default = .* (all)
-  -L, --labels LABELS     include accounts that match these labels
-  -c, --compare           compare accounts or labels (if --labels, will group by labels)
-  -C, --compare-accounts  compare accounts only (labels still modifies included accounts)
-  -s, --sort SORT         sort comparison report by:
-                          	v (alue)
-                          	g (ain value)
-                          	y (ears)
-                          	a (ll years gain) default
-                          	1 (year gain)
-                          	3 (year gain)
-                          	5 (year gain)
-                          	10 (year gain)
-  -H, --history           show account history
-  -l, --list              list account names and labels
 ```
 
 ## License

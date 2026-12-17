@@ -22,7 +22,6 @@ journal_file = "journal.ledger"
 schedule_file = "schedule.ldg"
 
 prices_file = "prices.db.ldg"
-portfolio_file = "portfolio.json"
 reconciler_cache_file = ".reconciler_cache"
 
 # The ledger command is "ledger" + these args + "--price-db <prices_file>"

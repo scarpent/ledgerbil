@@ -76,7 +76,8 @@ Copy [`sample/ledgerbil.toml`](sample/ledgerbil.toml) to
 |---|---|
 | `LEDGER_DIR` | `ledger_dir`. Leave it out when `ledgerbil.toml` is in that directory: it defaults to the toml's own directory. |
 | `LEDGER_FILES` | `ledger_files` |
-| `PRICES_FILE`, `PORTFOLIO_FILE`, `RECONCILER_CACHE_FILE` | `prices_file`, `portfolio_file`, `reconciler_cache_file`. Relative paths are relative to `ledger_dir`. Keep `reconciler_cache_file` pointing at your existing cache. |
+| `PRICES_FILE`, `RECONCILER_CACHE_FILE` | `prices_file`, `reconciler_cache_file`. Relative paths are relative to `ledger_dir`. Keep `reconciler_cache_file` pointing at your existing cache. |
+| `PORTFOLIO_FILE` | nothing: the `portfolio` command has been removed |
 | `LEDGER_COMMAND` | `ledger_args`: the command without `"ledger"` and without `"--price-db", PRICES_FILE`. ledgerbil adds both. |
 | `ACCOUNT_ALIASES` | an `[account_aliases]` table |
 | `DATE_FORMAT`, `DATE_FORMAT_MONTH`, `INVESTMENT_DEFAULT_ACCOUNTS`, `INVESTMENT_DEFAULT_END_DATE`, `NETWORTH_ACCOUNTS` | the same name in lower case |
