@@ -9,6 +9,8 @@ With the color settings [here][3], I think it looks pretty:
 
 ![screenshot][4]
 
+Licensed under the GNU GPL, version 3 or later; see [LICENSE][2].
+
 [1]: https://www.ledger-cli.org/
 [2]: https://github.com/scarpent/ledgerbil/tree/main/syntax
 [3]: https://github.com/scarpent/ledgerbil/tree/main/syntax/vscode/vscode-settings.json
