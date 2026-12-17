@@ -32,8 +32,8 @@ https://plaintextaccounting.org/
 ## Ledger Data Entry
 
 At a minimum, all you really need is a text editor for data entry. I'm
-using VSCode for my journal, and with the [syntax highlighting files 
-included in this repo](/syntax), I find it pleasant to work with and 
+using VSCode for my journal, and with the [syntax highlighting files
+included in this repo](/syntax), I find it pleasant to work with and
 look upon:
 
 ![ledger file with syntax highlighting](docs/images/ledger-syntax-highlighting-0.png)
@@ -43,9 +43,12 @@ ledger all by itself.
 
 ## Why yet another tool? Why ledgerbil?
 
-I had my own ideas for features, and it's fun to have a project to work
-on. Note that I'm no longer developing this version of ledgerbil, but I
-hope there are some good ideas in here that people may want to use.
+I had my own ideas for features, and it's fun to have a project to work on.
+
+Project status: Ledgerbil has always been fine-tuned to my own usage of
+ledger-cli, and I've now forked it to a private repo that's even more
+tailored to personal whims. I'm no longer actively developing this
+public version, but I'll backport fixes and updates.
 
 Let's look at a few examples of reporting options before moving on
 to a deeper dive...
@@ -103,9 +106,6 @@ called out below.
 Ledgerbil will assume a properly formatted ledger file, although it
 won't necessarily enforce rules or report problems with an input file.
 It will be best to feed it files that run cleanly through ledger-cli.
-
-Please see [CONTRIBUTING.md](CONTRIBUTING.md) for a note to prospective
-users and contributors.
 
 ## Building/Running/Testing
 
@@ -264,7 +264,7 @@ January 2018. The `;; schedule` line will be removed for the journal
 entry. For recurring items with varying amounts, I usually include a `;
 todo` comment on the top line as a reminder to go back and set the
 actual amount later, but that's just a convention. You can include
-whatever you want on the non-schedule lines. The only thing modified is 
+whatever you want on the non-schedule lines. The only thing modified is
 the date.
 
 Supported units are `monthly`, `weekly`, and `daily`. Weekly
@@ -299,9 +299,7 @@ The `days` list can also be space delimited, e.g.
 
     ;; schedule ; monthly ; 15 30
 
-Finally, the `days` list is only used for `monthly` schedules. Perhaps
-in the future we'll support multiple days of the week for `weekly`
-schedules.
+Finally, the `days` list is only used for `monthly` schedules.
 
 The `interval` spot can be used to specify some other interval, e.g.:
 
@@ -370,16 +368,9 @@ account  finish  list  quit    show       unmark
 aliases  help    mark  reload  statement
 ```
 
-As mentioned above, this is targeted for my own use, although it may be
-suitable for those with similar needs. (I didn't spend time on some
-scenarios that I would address if, miraculously, someone else cared
-about them. And there are other scenarios I won't address in any
-circumstance, given my aims here.)
-
 The reconciler will error if more than one matching account is found.
 Aliases aren't resolved so the same account will be seen as different if
-it occurs in aliased and non-aliased form. (I keep my alias definitions
-in a separate account file.) Related to this, the reconciler does *not*
+it occurs in aliased and non-aliased form. The reconciler does *not*
 handle the shortcut of marking entire transactions pending or cleared on
 the top line, since we only want to work with one account at a time.
 
@@ -443,7 +434,7 @@ The 10/21 cash entry is counted for the cleared amount, but not shown.
 
 Regular expressions are allowed for the `reconcile` account. Let's
 say you have another account, `a: cash jar`. You can specify `-r cash$`
-to limit the match. 
+to limit the match.
 
 ### statement
 
@@ -533,11 +524,6 @@ ledgerbil attempts to preserve all formatting, but in this case, for
 simplicity's sake, ledgerbil uses a four space indent for transaction
 entries, with the `!` or `*` going in the third "space" when present.
 
-It wouldn't be *that* hard to make it smarter about this, but I didn't
-want to deal with some edge cases in the initial implementation. (And
-note, again, the reconciler only works with individual account entries;
-never the whole transaction on the top line.)
-
 ### show
 
 Show transaction details
@@ -601,8 +587,7 @@ different ways. None of them modify your data.
 program, and currently has nothing to do with ledger or ledger data.)
 
 There is little documentation other than the code and `--help`, which is
-included below but often changing, so please don't count on this readme 
-for the latest.
+included below.
 
 ### ledgerbil.toml
 
