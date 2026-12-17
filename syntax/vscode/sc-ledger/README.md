@@ -1,6 +1,6 @@
 # SC Ledger README
 
-SC Ledger is a language extension for [ledger-cli][2] journal files with
+SC Ledger is a language extension for [ledger-cli][1] journal files with
 file extensions `.ledger` or `.ldg`. 
 
 There's more about syntax stuff [here][2].

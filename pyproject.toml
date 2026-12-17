@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Helpers for working with ledger-cli journal files"
 readme = "README.md"
 license = "GPL-3.0-or-later"
+authors = [{ name = "Scott Carpenter" }]
 requires-python = ">=3.13"
 dependencies = [
     "python-dateutil",
