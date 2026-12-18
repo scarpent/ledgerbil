@@ -79,6 +79,24 @@ def test_get_date_with_format():
 
 
 @pytest.mark.parametrize(
+    "the_date, months, expected",
+    [
+        (date(2026, 3, 15), 0, date(2026, 3, 15)),
+        (date(2026, 3, 15), 1, date(2026, 4, 15)),
+        (date(2026, 12, 5), 1, date(2027, 1, 5)),
+        (date(2026, 11, 30), 3, date(2027, 2, 28)),
+        (date(2028, 1, 31), 1, date(2028, 2, 29)),
+        (date(2026, 8, 31), 1, date(2026, 9, 30)),
+        (date(2026, 1, 1), 12, date(2027, 1, 1)),
+        (date(2026, 1, 1), 25, date(2028, 2, 1)),
+        (date(2026, 1, 31), -2, date(2025, 11, 30)),
+    ],
+)
+def test_add_months(the_date, months, expected):
+    assert util.add_months(the_date, months) == expected
+
+
+@pytest.mark.parametrize(
     "test_input, expected",
     [("2016/10/26", True), ("2016/1/5", True), ("2016/5/5 10:23", False)],
 )

@@ -6,9 +6,7 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Scott Carpenter" }]
 requires-python = ">=3.13"
-dependencies = [
-    "python-dateutil",
-]
+dependencies = []
 
 [project.scripts]
 ledgerbil = "ledgerbil.__main__:main"

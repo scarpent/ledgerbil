@@ -21,9 +21,7 @@
 
 import re
 from calendar import monthrange
-from datetime import date
-
-from dateutil.relativedelta import relativedelta
+from datetime import date, timedelta
 
 from . import util
 from .ledgerbilexceptions import ERROR_RETURN_VALUE, LdgSchedulerError
@@ -97,7 +95,7 @@ class ScheduleThing(LedgerThing):
             if ScheduleThing.enter_days < 1:
                 ScheduleThing.enter_days = 0
 
-        ScheduleThing.entry_boundary_date = util.today() + relativedelta(
+        ScheduleThing.entry_boundary_date = util.today() + timedelta(
             days=ScheduleThing.enter_days
         )
 
@@ -196,9 +194,9 @@ class ScheduleThing(LedgerThing):
     def get_next_date(self, previousdate):
 
         if self.interval_uom == INTERVAL_DAY:
-            return previousdate + relativedelta(days=self.interval)
+            return previousdate + timedelta(days=self.interval)
         elif self.interval_uom == INTERVAL_WEEK:
-            return previousdate + relativedelta(weeks=self.interval)
+            return previousdate + timedelta(weeks=self.interval)
         else:  # INTERVAL_MONTH
             # first see if any scheduled days remaining in same month
             for scheduleday in self.days:
@@ -209,7 +207,7 @@ class ScheduleThing(LedgerThing):
 
             # advance to next month (by specified interval)
 
-            nextdate = previousdate + relativedelta(months=self.interval)
+            nextdate = util.add_months(previousdate, self.interval)
 
             return self.get_safe_date(
                 nextdate, self.get_month_day(self.days[0], nextdate)

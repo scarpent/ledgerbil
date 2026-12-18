@@ -27,8 +27,6 @@ from concurrent import futures
 from io import StringIO
 from textwrap import dedent
 
-from dateutil.relativedelta import relativedelta
-
 from .. import util
 from ..colorable import Colorable
 from ..settings_getter import get_setting
@@ -389,16 +387,16 @@ def get_column_networth(period_name, ledger_args):
     else:
         if len(period_name) == 4:  # year
             date_format = get_setting("DATE_FORMAT_YEAR")
-            networth_relativedelta = relativedelta(years=1)
+            months_in_period = 12
         else:  # month
             date_format = get_setting("DATE_FORMAT_MONTH")
-            networth_relativedelta = relativedelta(months=1)
+            months_in_period = 1
 
         # Let's report net worth for the end of the current period,
         # which means we want to use the next period as the ending
         # since `--end` is the "exclusive" end
         period_date = get_date(period_name, date_format)
-        next_period_date = period_date + networth_relativedelta
+        next_period_date = util.add_months(period_date, months_in_period)
         ending = next_period_date.strftime(date_format)
 
     accounts = tuple(parse_args(get_setting("NETWORTH_ACCOUNTS")))

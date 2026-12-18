@@ -22,6 +22,7 @@ import operator as op
 import re
 import shlex
 import sys
+from calendar import monthrange
 from datetime import date, datetime
 from functools import reduce
 
@@ -77,6 +78,19 @@ def get_date(date_string, the_format=None):
     if not the_format:
         the_format = get_setting("DATE_FORMAT")
     return datetime.strptime(date_string, the_format).date()
+
+
+def add_months(the_date, months):
+    """Move the date by whole months, keeping its day where the month allows.
+
+    A day past the end of the new month becomes its last day: Jan 31 + 1 month
+    is Feb 28 (or 29).
+    """
+    year, month_index = divmod(the_date.month - 1 + months, 12)
+    year += the_date.year
+    month = month_index + 1
+    day = min(the_date.day, monthrange(year, month)[1])
+    return the_date.replace(year=year, month=month, day=day)
 
 
 def is_valid_date(date_string):
