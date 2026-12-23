@@ -156,6 +156,8 @@ def test_equality_not_enabled(monkeypatch):
             ("green", "dude", ">20", True),
             "Colorable('green', 'dude', fmt='>20', bright=True)",
         ),
+        (("red", 42), "Colorable('red', 42, fmt='', bright=False)"),
+        (("red", "it's"), """Colorable('red', "it's", fmt='', bright=False)"""),
     ],
 )
 def test_repr(test_input, expected):

@@ -90,8 +90,8 @@ class Colorable:
 
     def __repr__(self):
         return (
-            f"Colorable('{self.my_color}', '{self.value}', "
-            f"fmt='{self.format_string}', bright={self.bright})"
+            f"Colorable({self.my_color!r}, {self.value!r}, "
+            f"fmt={self.format_string!r}, bright={self.bright!r})"
         )
 
     def __str__(self):

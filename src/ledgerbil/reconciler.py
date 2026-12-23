@@ -705,11 +705,8 @@ def reconciled_status_report(accounts):
             "prev date", "prev balance", "ldg cleared", "account"
         )
         return util.handle_error(
-            Colorable(
-                "red",
-                "Accounts found in reconciler cache with differing amounts "
-                "between previous balance and cleared balance from ledger.",
-            )
+            "Accounts found in reconciler cache with differing amounts "
+            "between previous balance and cleared balance from ledger."
         )
 
     else:

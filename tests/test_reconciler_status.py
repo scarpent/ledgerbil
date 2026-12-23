@@ -85,7 +85,7 @@ def test_reconciled_status_report_mismatch(capsys, golden):
     reconciler.reconciled_status_report(accounts)
     out, err = capsys.readouterr()
     golden(out)
-    assert reconciler.Colorable.get_plain_string(err) == (
+    assert err == (
         "Accounts found in reconciler cache with differing amounts "
         "between previous balance and cleared balance from ledger.\n"
     )
