@@ -38,6 +38,12 @@ os.environ[settings_getter.CONFIG_ENV_VAR] = str(SAMPLE_CONFIG)
 
 
 @pytest.fixture(autouse=True)
+def color_enabled(monkeypatch):
+    """Color is on for every test; main() may turn it off, so restore it."""
+    monkeypatch.setattr(Colorable, "enabled", True)
+
+
+@pytest.fixture(autouse=True)
 def sample_settings(monkeypatch, tmp_path):
     """Run every test against the sample config, never a real one.
 

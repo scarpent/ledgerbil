@@ -17,10 +17,30 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import os
 import re
+import sys
+
+
+def use_color():
+    """Follow https://no-color.org, and don't color piped output"""
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("FORCE_COLOR"):
+        return True
+    return os.environ.get("TERM") != "dumb" and sys.stdout.isatty()
 
 
 class Colorable:
+    """A value to print in one of the terminal's 16 palette colors.
+
+    The terminal's settings decide how each color looks. In particular,
+    "gray" is black (30), and shows up on a black background only if the
+    palette makes it lighter. That's on purpose; see Color in the README.
+    """
+
+    enabled = True  # main() sets this once, before any output is redirected
+
     START_CODE = "\033"
     END_CODE = f"{START_CODE}[0m"
 
@@ -75,23 +95,24 @@ class Colorable:
         )
 
     def __str__(self):
+        text = f"{self.value:{self.format_string}}"
+        if not Colorable.enabled:
+            return text
         start = self.ansi_sequence(self.COLORS[self.my_color], bright=self.bright)
-        ansi_str = f"{start}{self.value:{self.format_string}}{self.END_CODE}"
-        return ansi_str
+        return f"{start}{text}{self.END_CODE}"
 
     def __len__(self):
         return len(self.value)
 
     def __eq__(self, other):
-        return str(self) == str(other)
+        if not isinstance(other, Colorable):
+            return NotImplemented
+        return vars(self) == vars(other)
 
     def ansi_sequence(self, code, bright=False):
-        offset = 60 if bright else 0
+        offset = self.BRIGHT_OFFSET if bright else 0
         color = code + offset
         return f"{self.START_CODE}[0;{color}m"
-
-    def plain(self):
-        return self.value
 
     @staticmethod
     def get_plain_string(ansi_string):

@@ -191,6 +191,9 @@ switches can't be mixed in one command line.
 
 `grid`, `inv`, `pass` and `port` are unchanged.
 
+Output is no longer colored when it's piped or sent to a file. Set
+`FORCE_COLOR=1` to keep the color; see [Color](README.md#color).
+
 The short options mean different things in the two forms. In the
 `reconcile` command, `-s` is `--status`, not a schedule file; in the
 `schedule` command, `-S` is `--sort`.

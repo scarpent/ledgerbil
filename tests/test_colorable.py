@@ -17,9 +17,11 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+from unittest import mock
+
 import pytest
 
-from ledgerbil.colorable import Colorable, UnsupportedColorError
+from ledgerbil.colorable import Colorable, UnsupportedColorError, use_color
 
 
 def test_len():
@@ -92,11 +94,30 @@ def test_color_with_floats():
         assert str(c) == f"\x1b[0;{value}m  5000.13\x1b[0m"
 
 
-def test_plain():
-    """Plain should return string without ansi escape sequences"""
-    c = Colorable("red", "blah")
-    assert str(c) == "\x1b[0;31mblah\x1b[0m"
-    assert c.plain() == "blah"
+def test_not_enabled(monkeypatch):
+    """With color off, the value is still formatted"""
+    monkeypatch.setattr(Colorable, "enabled", False)
+    assert str(Colorable("red", 5000, fmt=">10,")) == "     5,000"
+
+
+@pytest.mark.parametrize(
+    "env, isatty, expected",
+    [
+        ({}, True, True),
+        ({}, False, False),
+        ({"TERM": "dumb"}, True, False),
+        ({"NO_COLOR": "1"}, True, False),
+        ({"NO_COLOR": ""}, True, True),
+        ({"FORCE_COLOR": "1"}, False, True),
+        ({"NO_COLOR": "1", "FORCE_COLOR": "1"}, True, False),
+    ],
+)
+def test_use_color(env, isatty, expected):
+    with (
+        mock.patch.dict("os.environ", env, clear=True),
+        mock.patch("sys.stdout.isatty", return_value=isatty),
+    ):
+        assert use_color() is expected
 
 
 def test_get_plain_string():
@@ -118,6 +139,13 @@ def test_equality():
     c = Colorable("red", "testing")
     assert a == b
     assert a != c
+    assert a != str(a)
+
+
+def test_equality_not_enabled(monkeypatch):
+    """Different colors should differ even when color is off"""
+    monkeypatch.setattr(Colorable, "enabled", False)
+    assert Colorable("green", "testing") != Colorable("red", "testing")
 
 
 @pytest.mark.parametrize(

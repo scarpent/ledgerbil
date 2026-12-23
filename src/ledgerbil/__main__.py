@@ -21,6 +21,7 @@ import argparse
 import sys
 
 from ledgerbil import ledgerbil, settings_getter
+from ledgerbil.colorable import Colorable, use_color
 from ledgerbil.ledgershell import grid, investments, passthrough
 
 CONFIG_HELP = (
@@ -95,6 +96,8 @@ def check_no_options_before_command(parser, argv, args):
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
+
+    Colorable.enabled = use_color()
 
     parser = get_parser_with_config(argv)
 

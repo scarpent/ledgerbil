@@ -24,6 +24,7 @@ import pytest
 
 from ledgerbil import __main__ as main
 from ledgerbil import ledgerbil, settings_getter
+from ledgerbil.colorable import Colorable
 from ledgerbil.ledgershell import grid, investments
 
 # add_parser binds each module's run function as the parser's func when the
@@ -302,3 +303,16 @@ def test_config_option_with_core_command(other_config):
     assert settings_getter.get_setting("INVESTMENT_DEFAULT_ACCOUNTS") == (
         "from other config"
     )
+
+
+@pytest.mark.parametrize("argv", [["sort", "-f", "x"], ["-f", "x", "-S"]])
+@pytest.mark.parametrize(
+    "variable, colored", [("FORCE_COLOR", True), ("NO_COLOR", False)]
+)
+@mock.patch.object(ledgerbil, "run_ledgerbil")
+def test_color_environment_variables(mock_run, variable, colored, argv, monkeypatch):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    monkeypatch.setenv(variable, "1")
+    main.main(argv)
+    assert Colorable.enabled is colored

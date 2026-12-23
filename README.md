@@ -139,6 +139,17 @@ To check lint and formatting before each commit (once per clone):
 git config core.hooksPath .githooks
 ```
 
+### Color
+
+Output is colored on a terminal, and plain when piped or sent to a file.
+Set `NO_COLOR=1` to turn color off everywhere ([no-color.org](https://no-color.org)),
+or `FORCE_COLOR=1` to keep it, e.g. `FORCE_COLOR=1 ledgerbil grid | less -R`.
+
+ledgerbil uses the terminal's own 16 colors, so your terminal's settings
+decide how they look. I chose them to suit my own setup, so some may be hard
+to see with default settings, such as the zeros in the grid report, which are
+black.
+
 ## Ledgerbil Features
 
 ***And now!*** Here is the current state of --help, which reflects the
