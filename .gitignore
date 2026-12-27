@@ -7,7 +7,6 @@
 .coverage
 .idea
 .pytest_cache
-.python-version
 .vscode
 .~lock.*
 /temp
