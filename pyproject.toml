@@ -38,6 +38,10 @@ line-length = 88
 target-version = "py313"
 extend-exclude = ["ve"]
 
+[tool.ruff.format]
+# ruff rewrites Python snippets in Markdown, and can break partial ones
+exclude = ["*.md"]
+
 [tool.ruff.lint]
 # ruff's defaults, plus these:
 # E/F/W: pycodestyle + pyflakes (flake8); B: bugbear; A: builtins;
