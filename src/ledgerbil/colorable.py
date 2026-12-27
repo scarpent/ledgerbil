@@ -60,7 +60,7 @@ class Colorable:
         "white": 37,
     }
 
-    # https://stackoverflow.com/questions/14693701/how-can-i-remove-the-ansi-escape-sequences-from-a-string-in-python  # noqa E501
+    # https://stackoverflow.com/questions/14693701/how-can-i-remove-the-ansi-escape-sequences-from-a-string-in-python
     # 7-bit C1 ANSI sequences
     ansi_escape = re.compile(
         r"""

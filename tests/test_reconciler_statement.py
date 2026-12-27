@@ -291,7 +291,7 @@ def test_get_key_and_cache_error(ledger_file, capsys):
     with mock.patch.object(reconciler.os.path, "exists") as mock_exists:
         mock_exists.return_value = True
         with mock.patch("builtins.open") as mock_open:
-            mock_open.side_effect = IOError("BLAH!")
+            mock_open.side_effect = OSError("BLAH!")
             key, cache = recon.get_key_and_cache()
     assert capsys.readouterr().err == "Error getting reconciler cache: BLAH!\n"
     assert key == "a: cash"
@@ -305,7 +305,7 @@ def test_save_cache_error(mock_get_key_and_cache, ledger_file, capsys):
     recon = Reconciler([LedgerFile(tempfilename, "cash")])
 
     with mock.patch("builtins.open") as mock_open:
-        mock_open.side_effect = IOError("BOO!")
+        mock_open.side_effect = OSError("BOO!")
         recon.save_statement_info_to_cache()
     assert capsys.readouterr().err == "Error writing reconciler cache: BOO!\n"
 

@@ -188,8 +188,10 @@ def test_thing_config(first_date, config, days, interval):
         (";; scheduble ; monthly", '"schedule" label not found in expected place.'),
         (
             ";; schedule ; lunarly",
-            'Interval UOM "lunarly" not recognized. Supported UOMs: '
-            "daily, weekly, monthly, bimonthly, quarterly, biannual, yearly.",
+            (
+                'Interval UOM "lunarly" not recognized. Supported UOMs: '
+                "daily, weekly, monthly, bimonthly, quarterly, biannual, yearly."
+            ),
         ),
     ],
 )

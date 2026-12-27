@@ -33,14 +33,14 @@ def test_len():
 def test_ansi_sequence_color_codes():
     """Color codes should equal expected start codes"""
     c = Colorable("white", None)
-    for _, value in Colorable.COLORS.items():
+    for value in Colorable.COLORS.values():
         assert c.ansi_sequence(value) == f"\033[0;{value}m"
 
 
 def test_ansi_sequence_bright_colors():
     """Bright color codes should equal expected start codes"""
     c = Colorable("white", None)
-    for _, value in Colorable.COLORS.items():
+    for value in Colorable.COLORS.values():
         expected = f"\033[0;{value + c.BRIGHT_OFFSET}m"
         assert c.ansi_sequence(value, bright=True) == expected
 

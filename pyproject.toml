@@ -39,11 +39,14 @@ target-version = "py313"
 extend-exclude = ["ve"]
 
 [tool.ruff.lint]
+# ruff's defaults, plus these:
 # E/F/W: pycodestyle + pyflakes (flake8); B: bugbear; A: builtins;
 # C4: comprehensions; COM: commas; I: isort
-select = ["E", "F", "W", "B", "A", "C4", "COM", "I"]
+extend-select = ["E", "F", "W", "B", "A", "C4", "COM", "I"]
 ignore = [
     "COM812",  # missing trailing comma (conflicts with ruff format)
+    "RUF012",  # mutable class attribute (flags ordinary class-level dicts)
+    "SIM905",  # "a b c".split() (its fix puts long word lists one per line)
 ]
 
 [tool.ruff.lint.isort]

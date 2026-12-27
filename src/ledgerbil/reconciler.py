@@ -607,7 +607,7 @@ def get_reconciler_cache():
         try:
             with open(cache_file, "r", encoding="utf-8") as the_file:
                 return json.loads(the_file.read())
-        except (IOError, ValueError) as e:
+        except (OSError, ValueError) as e:
             print(f"Error getting reconciler cache: {e}", file=sys.stderr)
 
     return {}
@@ -618,7 +618,7 @@ def save_reconciler_cache(cache):
     try:
         with open(cache_file, "w", encoding="utf-8") as the_file:
             the_file.write(json.dumps(cache, indent=4, sort_keys=True))
-    except (IOError, ValueError) as e:
+    except (OSError, ValueError) as e:
         print(f"Error writing reconciler cache: {e}", file=sys.stderr)
 
 
@@ -657,9 +657,9 @@ def reconciled_status():
         if account_balance:
             ledger_balances[account_balance.account] = account_balance.amount
 
-    for account in accounts:
+    for account, recon_data in accounts.items():
         if account in ledger_balances:
-            accounts[account].ledger_balance = ledger_balances[account]
+            recon_data.ledger_balance = ledger_balances[account]
 
     return reconciled_status_report(accounts)
 
@@ -690,7 +690,7 @@ def get_expanded_account_name(account):
 
 def reconciled_status_report(accounts):
     disagreement = False
-    for _, recon_data in accounts.items():
+    for recon_data in accounts.values():
         if recon_data.previous_balance != recon_data.ledger_balance:
             disagreement = True
             print_reconciled_status_line(
@@ -721,6 +721,6 @@ def print_reconciled_status_line(
 ):
     amount_col = ">12"
     print(
-        f"{previous_date:>10}  {str(previous_balance):{amount_col}}  "
+        f"{previous_date:>10}  {previous_balance!s:{amount_col}}  "
         f"{ledger_balance:{amount_col}}  {account}"
     )

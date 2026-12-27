@@ -61,7 +61,7 @@ class LedgerFile:
         try:
             with open(self.filename, "r+"):
                 return True
-        except IOError as e:
+        except OSError as e:
             print(f"error: {e}", file=sys.stderr)
             return False
 
@@ -104,8 +104,9 @@ class LedgerFile:
 
     def write_file(self):
         with open(self.filename, "w", encoding="utf-8") as the_file:
-            for thing in self.things:
-                the_file.write("\n".join(thing.get_lines()) + "\n\n")
+            the_file.writelines(
+                "\n".join(thing.get_lines()) + "\n\n" for thing in self.things
+            )
 
 
 def remove_trailing_blank_lines(lines):
