@@ -24,6 +24,12 @@ dev = [
     "ruff",
 ]
 
+[tool.uv]
+# Wait a week before using new releases, since most malicious ones are caught
+# by then. For an urgent fix, exempt the package until the week is up:
+# exclude-newer-package = { somepackage = false }
+exclude-newer = "7 days"
+
 [tool.pytest.ini_options]
 testpaths = ["tests", "syntax", "scripts"]
 norecursedirs = [".*", "__pycache__", "ve"]
