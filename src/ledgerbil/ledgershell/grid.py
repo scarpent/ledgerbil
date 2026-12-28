@@ -32,7 +32,12 @@ from ..colorable import Colorable
 from ..settings_getter import get_setting
 from ..util import get_date, parse_args
 from .runner import get_ledger_output
-from .util import get_account_balance, get_first_dollar_amount_float, get_payee_subtotal
+from .util import (
+    OWN_AMOUNTS,
+    get_account_balance,
+    get_first_dollar_amount_float,
+    get_payee_subtotal,
+)
 
 TOTAL_HEADER = "Total"
 SORT_DEFAULT = TOTAL_HEADER.lower()
@@ -284,9 +289,9 @@ def get_column(args, ledger_args, period_name, ending):
 
 def get_column_accounts(period_name, ledger_args, depth=0):
     lines = get_ledger_output(
-        ("balance", "--flat", "--period", period_name) + ledger_args
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", period_name) + ledger_args
     ).split("\n")
-    inclusive = {}
+    column = defaultdict(int)
     ledgers_total = None
 
     for i, line in enumerate(lines):
@@ -299,13 +304,10 @@ def get_column_accounts(period_name, ledger_args, depth=0):
         balance = get_account_balance(line)
         # should match as long as --market is used?
         assert balance, f"Did not find expected account and dollars: {line}"
-        inclusive[balance.account] = balance.amount
-
-    column = defaultdict(int)
-    for account, amount in get_exclusive_amounts(inclusive).items():
+        account = balance.account
         if depth > 0:
             account = ":".join(account.split(":")[:depth])
-        column[account] += amount
+        column[account] += balance.amount
 
     if ledgers_total is not None:
         validate_column_total(
@@ -317,29 +319,9 @@ def get_column_accounts(period_name, ledger_args, depth=0):
     return column
 
 
-def get_exclusive_amounts(inclusive):
-    """Convert ledger's --flat amounts to each account's own amount.
-
-    With --flat, ledger reports an account that has postings of its own
-    and also has postings in a child account with the child's amount
-    included, e.g. $20 to "e: parent" and $30 to "e: parent: child"
-    shows "e: parent" as $50. Subtract each listed account from its
-    nearest listed ancestor so that the amounts sum to ledger's total.
-    """
-    exclusive = dict(inclusive)
-    for account, amount in inclusive.items():
-        parts = account.split(":")
-        for i in range(len(parts) - 1, 0, -1):
-            ancestor = ":".join(parts[:i])
-            if ancestor in inclusive:
-                exclusive[ancestor] -= amount
-                break
-    return exclusive
-
-
 def validate_column_total(period_name, column_total=0, ledgers_total=0):
-    # Parent/child double counting from --flat is handled by
-    # get_exclusive_amounts, so a difference here is unexpected: warn.
+    # OWN_AMOUNTS keeps --flat from counting subaccounts twice, so a
+    # difference here is unexpected: warn.
 
     # We'll not concern ourselves over small floating point differences
     if round(abs(column_total - ledgers_total), 2) > 0.05:

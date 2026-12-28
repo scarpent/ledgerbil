@@ -30,6 +30,11 @@ FIRST_DOLLAR_AMOUNT_REGEX = re.compile(rf"^.*?\$\s*({AMOUNT}).*$")
 # example match: '17-Feb-09 - 17-May-30   <Total>   $ 90.00   $ 90.00'
 PAYEE_SUBTOTAL_REGEX = re.compile(r"^.*?\$\s*(\S+)\s*\$.*$")
 
+# Have balance --flat show each account's own amount. Up to ledger 3.4.1, an
+# account with postings of its own also includes its subaccounts' amounts
+# (ledger issue #1987). Only the final total line has no parent.
+OWN_AMOUNTS = ("--total", "parent ? amount : total")
+
 AccountBalance = namedtuple("AccountBalance", "account amount symbol")
 
 

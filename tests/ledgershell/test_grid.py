@@ -28,6 +28,7 @@ from ledgerbil import __main__ as main
 from ledgerbil import settings_getter
 from ledgerbil.colorable import Colorable
 from ledgerbil.ledgershell import grid
+from ledgerbil.ledgershell.util import OWN_AMOUNTS
 
 
 @pytest.fixture(autouse=True)
@@ -229,7 +230,7 @@ def test_get_column_accounts(mock_ledger_output):
     }
     assert grid.get_column_accounts("2018", ()) == expected
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
 
 
@@ -246,7 +247,7 @@ def test_get_column_accounts_depth_one(mock_ledger_output):
     expected = {"apple": 30, "grape": 120}
     assert grid.get_column_accounts("2018", (), depth=1) == expected
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
 
 
@@ -263,54 +264,8 @@ def test_get_column_accounts_depth_two(mock_ledger_output):
     expected = {"apple: banana": 30, "grape:kiwi": 40, "grape:fig": 80}
     assert grid.get_column_accounts("2018", (), depth=2) == expected
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
-
-
-@mock.patch.object(grid, "warn_column_total")
-@mock.patch.object(grid, "get_ledger_output")
-def test_get_column_accounts_parent_and_child(mock_ledger_output, mock_warn):
-    """ledger --flat includes child amounts in a parent that has its own"""
-    output = dedent("""\
-                    $ 49.998  expenses: parent
-                    $ 29.999  expenses: parent: child
-                    $ 10.00   expenses: parent: child: baby
-                    $ 5.00    expenses: parent: child2
-                    $ 7.00    expenses: parentless
-        --------------------
-                    $ 56.998""")
-    mock_ledger_output.return_value = output
-    expected = {
-        "expenses: parent": pytest.approx(14.999),
-        "expenses: parent: child": pytest.approx(19.999),
-        "expenses: parent: child: baby": 10,
-        "expenses: parent: child2": 5,
-        "expenses: parentless": 7,
-    }
-    assert grid.get_column_accounts("2018", ()) == expected
-    assert grid.get_column_accounts("2018", (), depth=2) == {
-        "expenses: parent": pytest.approx(49.998),
-        "expenses: parentless": 7,
-    }
-    mock_warn.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "inclusive, expected",
-    [
-        ({}, {}),
-        ({"a": 5}, {"a": 5}),
-        ({"a:b": 5, "a:c": 3}, {"a:b": 5, "a:c": 3}),
-        ({"a": 8, "a:b": 5}, {"a": 3, "a:b": 5}),
-        # grandparent with no listed parent in between
-        ({"a": 8, "a:b:c": 5}, {"a": 3, "a:b:c": 5}),
-        ({"a": 9, "a:b": 6, "a:b:c": 5}, {"a": 3, "a:b": 1, "a:b:c": 5}),
-        # "ab" is not a child of "a"
-        ({"a": 8, "ab": 5}, {"a": 8, "ab": 5}),
-    ],
-)
-def test_get_exclusive_amounts(inclusive, expected):
-    assert grid.get_exclusive_amounts(inclusive) == expected
 
 
 @pytest.mark.parametrize("test_input", [-2.50, 2.44, 2.444, 2.56, 2.556])
@@ -330,7 +285,7 @@ def test_get_column_accounts_floating_point_diffs_not_ok(
     mock_sum.return_value = test_input
     assert grid.get_column_accounts("2018", ()) == expected
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
     message = (
         "Warning: Differing total found between ledger's 2.5 and "
@@ -359,7 +314,7 @@ def test_get_column_accounts_floating_point_diffs_ok(
     mock_sum.return_value = test_input
     assert grid.get_column_accounts("2018", ()) == expected
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
     mock_warn.assert_not_called()
 
@@ -372,7 +327,7 @@ def test_get_column_accounts_no_total(mock_ledger_output):
     expected = {"expenses: car: gas": 17.37}
     assert grid.get_column_accounts("2018", ()) == expected
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
 
 
@@ -382,7 +337,7 @@ def test_get_column_accounts_no_values(mock_ledger_output):
     mock_ledger_output.return_value = output
     assert grid.get_column_accounts("2018", ()) == {}
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--flat", "--period", "2018")
+        ("balance", "--flat", *OWN_AMOUNTS, "--period", "2018")
     )
 
 

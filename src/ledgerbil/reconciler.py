@@ -28,7 +28,7 @@ from . import util
 from .colorable import Colorable
 from .ledgerbilexceptions import LdgReconcilerError
 from .ledgershell.runner import get_ledger_output
-from .ledgershell.util import get_account_balance_generic
+from .ledgershell.util import OWN_AMOUNTS, get_account_balance_generic
 from .settings_getter import get_setting
 
 NO_PREVIOUS_DATE = "-"
@@ -643,7 +643,15 @@ def reconciled_status():
         print("No previously reconciled accounts found")
         return
 
-    query = ("balance", "--cleared", "--no-total", "--flat", "--exchange", ".")
+    query = (
+        "balance",
+        "--cleared",
+        "--no-total",
+        "--flat",
+        "--exchange",
+        ".",
+        *OWN_AMOUNTS,
+    )
     balance_lines = get_ledger_output(query).split("\n")
 
     ledger_balances = {}

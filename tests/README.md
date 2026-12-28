@@ -33,7 +33,8 @@ These live in `conftest.py`; the first two apply to every test.
 Most tests run ledgerbil's own code only. A few run real external commands:
 
 - `@pytest.mark.ledger`: the grid end-to-end tests run `ledger` against
-  `ledgershell/files/grid-end-to-end.ldg` and compare the reports.
+  `ledgershell/files/grid-end-to-end.ldg` and compare the reports. A
+  reconciler status test runs it on a small journal of its own.
 - `@pytest.mark.git`: nothing here uses it yet; it's kept so `conftest.py`
   matches the private fork's.
 

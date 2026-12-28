@@ -300,3 +300,29 @@ def test_get_grid_report_networth_csv(parse_cli):
         net worth,1427.71,1304.27
     """)
     assert Colorable.get_plain_string(report) == expected
+
+
+def test_get_column_accounts_parent_and_child(sample_settings, ledger_file, capfd):
+    """each account has its own amount, without its subaccounts"""
+    journal = ledger_file("""\
+        2020/01/01 test
+            expenses: parent                       $100
+            expenses: parent: child                 $20
+            expenses: parent: child: baby            $5
+            expenses: parent: child2                 $3
+            assets: cash
+        """)
+    sample_settings.LEDGER_DIR = str(Path(journal).parent)
+    sample_settings.LEDGER_FILES = [Path(journal).name]
+
+    assert grid.get_column_accounts("2020", ("expenses",)) == {
+        "expenses: parent": 100,
+        "expenses: parent: child": 20,
+        "expenses: parent: child: baby": 5,
+        "expenses: parent: child2": 3,
+    }
+    assert grid.get_column_accounts("2020", ("expenses",), depth=2) == {
+        "expenses: parent": 128
+    }
+    # no warning of a difference from ledger's total
+    assert capfd.readouterr().err == ""

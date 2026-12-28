@@ -19,12 +19,14 @@
 
 """The reconciled-status report: cached balances versus ledger."""
 
+from pathlib import Path
 from textwrap import dedent
 from unittest import mock
 
 import pytest
 
 from ledgerbil import reconciler, util
+from ledgerbil.ledgershell.util import OWN_AMOUNTS
 
 
 @pytest.fixture(autouse=True)
@@ -171,7 +173,15 @@ def test_reconciled_status(mock_get_accounts, mock_status_report, mock_ledger_ou
     reconciler.reconciled_status()
 
     mock_ledger_output.assert_called_once_with(
-        ("balance", "--cleared", "--no-total", "--flat", "--exchange", ".")
+        (
+            "balance",
+            "--cleared",
+            "--no-total",
+            "--flat",
+            "--exchange",
+            ".",
+            *OWN_AMOUNTS,
+        )
     )
 
     accounts["fu: bar"].ledger_balance = 1.234
@@ -210,3 +220,34 @@ def test_reconciled_status_no_cleared_balance_for_previously_reconciled(
     reconciler.reconciled_status()
 
     mock_status_report.assert_called_once_with(accounts)
+
+
+@pytest.mark.ledger
+@mock.patch.object(reconciler, "reconciled_status_report")
+@mock.patch.object(reconciler, "get_accounts_reconciled_data")
+def test_reconciled_status_parent_and_child(
+    mock_get_accounts, mock_status_report, sample_settings, ledger_file
+):
+    """an account's balance shouldn't include its subaccounts"""
+    journal = ledger_file("""\
+        2020/01/01 * test
+            a: savings                             $300
+            a: savings: vacation                    $50
+            income
+        """)
+    sample_settings.LEDGER_COMMAND = ("ledger",)
+    sample_settings.LEDGER_DIR = str(Path(journal).parent)
+    sample_settings.LEDGER_FILES = [Path(journal).name]
+    accounts = {
+        "a: savings": reconciler.ReconData("a: savings", "2020/01/01", 300.0),
+        "a: savings: vacation": reconciler.ReconData(
+            "a: savings: vacation", "2020/01/01", 50.0
+        ),
+    }
+    mock_get_accounts.return_value = accounts
+
+    reconciler.reconciled_status()
+
+    mock_status_report.assert_called_once_with(accounts)
+    assert accounts["a: savings"].ledger_balance == 300
+    assert accounts["a: savings: vacation"].ledger_balance == 50
