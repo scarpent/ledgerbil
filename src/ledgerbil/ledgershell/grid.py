@@ -37,6 +37,10 @@ from .util import get_account_balance, get_first_dollar_amount_float, get_payee_
 TOTAL_HEADER = "Total"
 SORT_DEFAULT = TOTAL_HEADER.lower()
 EMPTY_VALUE = ""
+NO_PAYEES = (
+    "No payees with a balance. Give an account, such as expenses: without one, "
+    "the two sides of each payee's entries cancel out."
+)
 
 
 def get_grid_report(args, ledger_args):
@@ -52,6 +56,8 @@ def get_grid_report(args, ledger_args):
     # Many queries with no results will come up empty on period names and
     # return above, but some, for example queries with "and" in them, may not
     if not row_headers:
+        if args.payees:
+            print(NO_PAYEES, file=sys.stderr)
         return ""
 
     rows = get_rows(
@@ -350,6 +356,9 @@ def warn_column_total(period_name, column_total=0, ledgers_total=0):
 
 
 def get_column_payees(period_name, ledger_args):
+    # --collapse gives each payee one line, with "<Total>" for the account if
+    # there's more than one. --depth 1 would undo that, with a line for each
+    # top-level account.
     lines = get_ledger_output(
         (
             "register",
@@ -357,8 +366,6 @@ def get_column_payees(period_name, ledger_args):
             "(payee)",
             "--collapse",
             "--subtotal",
-            "--depth",
-            "1",
             "--period",
             period_name,
         )
@@ -378,6 +385,7 @@ def get_column_payees(period_name, ledger_args):
             column[payee] = amount
             payee = None
 
+    assert payee is None, f"Did not find subtotal for payee: {payee}"
     return column
 
 
@@ -509,11 +517,9 @@ DESCRIPTION = dedent("""\
     Currently supports ledger --flat reports. (Although you don't specify
     --flat.)
 
-    Payee reports will also pass through ledger arguments. It is best to
-    specify an account to constrain the query, e.g. expenses. If not given
-    any accounts, ledger gives odd results for the query used by ledgerbil:
-
-    register --group-by '(payee)' --collapse --subtotal --depth 1
+    Payee reports will also pass through ledger arguments. Specify an
+    account, e.g. expenses. Without one, the two sides of each payee's
+    entries cancel out, which leaves little or nothing to show.
 """)
 
 PARSER_OPTIONS = {
@@ -562,10 +568,7 @@ def add_arguments(parser):
         "--payees",
         action="store_true",
         default=False,
-        help=(
-            "show results by payee (results may be nonsensical "
-            "if you do not specify accounts, e.g. expenses)"
-        ),
+        help=("show results by payee; specify an account, e.g. expenses"),
     )
     parser.add_argument(
         "--net-worth",

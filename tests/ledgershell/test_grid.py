@@ -415,13 +415,30 @@ def test_get_column_payees(mock_ledger_output):
             "(payee)",
             "--collapse",
             "--subtotal",
-            "--depth",
-            "1",
             "--period",
             "blah",
             "expenses",
         )
     )
+
+
+@mock.patch.object(grid, "get_ledger_output")
+def test_get_column_payees_with_an_extra_subtotal(mock_ledger_output):
+    """An unexpected line shouldn't be left out quietly"""
+    mock_ledger_output.return_value = dedent("""\
+        gas n go
+        18-Jan-03 - 18-Jan-03    income        $-20.00            $-20.00
+                                 expenses        $5.00            $-15.00""")
+    with pytest.raises(AssertionError, match="Did not find subtotal for payee"):
+        grid.get_column_payees("blah", ("misc",))
+
+
+@mock.patch.object(grid, "get_columns", return_value=(set(), {}))
+@mock.patch.object(grid, "get_period_names", return_value=(("2018",), None))
+def test_get_grid_report_no_payees(_pnames, _cols, parse_cli, capsys):
+    args, ledger_args = parse_cli("grid", "--payees")
+    assert grid.get_grid_report(args, ledger_args) == ""
+    assert capsys.readouterr().err.startswith("No payees with a balance.")
 
 
 def by_period(columns):

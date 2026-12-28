@@ -665,11 +665,9 @@ all of 2018 to be included.
 Currently supports ledger --flat reports. (Although you don't specify
 --flat.)
 
-Payee reports will also pass through ledger arguments. It is best to
-specify an account to constrain the query, e.g. expenses. If not given
-any accounts, ledger gives odd results for the query used by ledgerbil:
-
-register --group-by '(payee)' --collapse --subtotal --depth 1
+Payee reports will also pass through ledger arguments. Specify an
+account, e.g. expenses. Without one, the two sides of each payee's
+entries cancel out, which leaves little or nothing to show.
 
 options:
   -h, --help           show this help message and exit
@@ -682,8 +680,8 @@ options:
   -p, --period PERIOD  period expression
   --current            exclude future transactions
   --depth N            limit the depth of account tree for account reports
-  --payees             show results by payee (results may be nonsensical if
-                       you do not specify accounts, e.g. expenses)
+  --payees             show results by payee; specify an account, e.g.
+                       expenses
   --net-worth          show net worth at end of periods
   --limit-rows N       limit the number of rows shown to top N
   -T, --total-only     show only the total column
