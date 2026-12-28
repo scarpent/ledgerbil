@@ -80,7 +80,9 @@
     e: food: take home
   ! a: cash                                 $-12
 
-2019/08/01 account test  ; ledger --flat shows parent including child
+2019/08/01 account test
+    ; ledger --flat shows parent including child
+    ; (which is true for 3.4.1, but not for 3.5.0)
     e: parent                               $20
     e: parent: child                        $30
     a: checking
