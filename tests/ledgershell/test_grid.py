@@ -90,6 +90,43 @@ def test_get_period_names_months(mock_ledger_output, parse_cli):
     )
 
 
+EMPTY_MONTHS = """\
+2017/10 - 2017/10       <None>                   0         0
+2017/11 - 2017/11       food                   $10       $10
+                                            20 abc    20 abc
+2017/12 - 2017/12       <None>                   0       $10
+                                                      20 abc
+2018/01 - 2018/01       <Total>                  0       $10
+2018/02 - 2018/02       <None>                   0       $10
+                                                      20 abc"""
+
+
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        (["--begin", "2017/10", "--end", "2018/03"], ("2017/11", "2017/12", "2018/01")),
+        (
+            ["--period", "from 2017/10 to 2018/03"],
+            ("2017/10", "2017/11", "2017/12", "2018/01", "2018/02"),
+        ),
+    ],
+)
+@mock.patch.object(grid, "get_ledger_output", return_value=EMPTY_MONTHS)
+def test_get_period_names_empty_months(_output, parse_cli, options, expected):
+    """Empty months at either end are left out, except with --period"""
+    args, ledger_args = parse_cli("grid", *options)
+    assert grid.get_period_names(args, ledger_args, "month") == (expected, None)
+
+
+@mock.patch.object(grid, "get_ledger_output")
+def test_get_period_names_all_empty(mock_ledger_output, parse_cli):
+    mock_ledger_output.return_value = (
+        "2017/10 - 2017/10       <None>                   0         0"
+    )
+    args, ledger_args = parse_cli("grid", "--begin", "2017/10")
+    assert grid.get_period_names(args, ledger_args, "month") == ((), None)
+
+
 @mock.patch.object(grid, "get_ledger_output")
 def test_get_period_names_months_different_format(
     mock_ledger_output, sample_settings, parse_cli
@@ -372,6 +409,7 @@ def test_get_column_payees(mock_ledger_output):
             "--subtotal",
             "--period",
             "blah",
+            "--no-revalued",
             "expenses",
         )
     )

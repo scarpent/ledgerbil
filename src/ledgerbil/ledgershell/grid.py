@@ -246,7 +246,10 @@ def get_period_names(args, ledger_args, unit="year"):
         + ledger_args
     ).split("\n")
 
-    names = sorted({x[:period_len] for x in lines if x[:period_len].strip() != ""})
+    lines = [x for x in lines if x[:period_len].strip() != ""]
+    if not args.period:
+        lines = trim_empty_periods(lines)
+    names = sorted({x[:period_len] for x in lines})
 
     current_period = None
     if args.current:
@@ -257,6 +260,15 @@ def get_period_names(args, ledger_args, unit="year"):
             names = names[: names.index(current_period_date_str) + 1]
 
     return tuple(names), current_period
+
+
+def trim_empty_periods(lines):
+    """Leave out the empty periods before the first activity and after the last.
+
+    From 3.5.0, ledger lists every period from --begin to --end.
+    """
+    active = [i for i, line in enumerate(lines) if "<None>" not in line]
+    return lines[active[0] : active[-1] + 1] if active else []
 
 
 def get_columns(args, ledger_args, period_names, current_period=None):
@@ -340,7 +352,8 @@ def warn_column_total(period_name, column_total=0, ledgers_total=0):
 def get_column_payees(period_name, ledger_args):
     # --collapse gives each payee one line, with "<Total>" for the account if
     # there's more than one. --depth 1 would undo that, with a line for each
-    # top-level account.
+    # top-level account. --no-revalued leaves out the lines for changes in
+    # market value that ledger adds from 3.5.0.
     lines = get_ledger_output(
         (
             "register",
@@ -350,6 +363,7 @@ def get_column_payees(period_name, ledger_args):
             "--subtotal",
             "--period",
             period_name,
+            "--no-revalued",
         )
         + ledger_args
     ).split("\n")

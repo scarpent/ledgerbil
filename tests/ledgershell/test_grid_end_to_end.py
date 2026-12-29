@@ -291,6 +291,48 @@ def test_get_grid_report_networth_flat_report_different_date_format(
     assert Colorable.get_plain_string(report) == expected
 
 
+def test_empty_months_at_either_end_are_left_out(
+    ledger_file, sample_settings, parse_cli
+):
+    """But not the ones in between"""
+    path = ledger_file("""\
+        2018/03/05 fruit stand
+            e: fruit                    $5.00
+            a: cash
+
+        2018/05/05 fruit stand
+            e: fruit                    $7.00
+            a: cash
+        """)
+    sample_settings.LEDGER_FILES = [path]
+    args, ledger_args = parse_cli(
+        "grid", "e:", "--month", "--begin", "2018/01", "--end", "2018/08"
+    )
+    names, _ = grid.get_period_names(args, ledger_args, "month")
+    assert names == ("2018/03", "2018/04", "2018/05")
+
+
+def test_payees_leave_out_changes_in_market_value(ledger_file, sample_settings):
+    """Ledger 3.5.0 lists them unless it's told not to"""
+    path = ledger_file("""\
+        P 2018/01/01 abc $10.00
+        P 2018/02/01 abc $15.00
+
+        2018/01/01 opening balance
+            a: fund                     2 abc @ $10.00
+            equity
+
+        2018/02/05 fruit stand
+            a: fund                     1 abc @ $15.00
+            a: cash
+        """)
+    sample_settings.LEDGER_FILES = [path]
+    assert grid.get_column_payees("2018", ("fund", "--market")) == {
+        "opening balance": 20,
+        "fruit stand": 15,
+    }
+
+
 def test_get_grid_report_networth_csv(parse_cli):
     args, ledger_args = parse_cli("grid", "--net-worth", "--csv", "--transpose")
     report = grid.get_grid_report(args, ledger_args)
